@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="CommerceIQ Phase 1 — inventory and demand forecasting demo" />
+  <title>CommerceIQ — Inventory Forecast</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-content">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">C<span>·</span></span>
+        <span>CommerceIQ <small>Inventory Intelligence</small></span>
+      </div>
+      <span class="phase-pill">Phase 1 · Vanilla JS</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">Your stock, with a little foresight</p>
+        <h1>Know when it's time <em>to reorder.</em></h1>
+        <p class="lead">Track recent sales, estimate daily demand and flag products that need a refill before they run out.</p>
+      </div>
+      <div class="intro-actions">
+        <button id="load-demo" type="button" class="button secondary">Load sample data</button>
+        <button id="clear-data" type="button" class="button subtle">Clear data</button>
+      </div>
+    </section>
+
+    <div id="message" class="message" role="status" aria-live="polite" hidden></div>
+
+    <section class="stats" aria-label="Inventory summary">
+      <article class="stat"><span>Products tracked</span><strong id="product-count">0</strong><small>Unique SKUs</small></article>
+      <article class="stat"><span>Units in stock</span><strong id="stock-total">0</strong><small>Across all products</small></article>
+      <article class="stat"><span>Units sold</span><strong id="sales-total">0</strong><small>In the last 7 days</small></article>
+      <article class="stat stat-highlight"><span>Reorder alerts</span><strong id="alert-count">0</strong><small>Products needing attention</small></article>
+    </section>
+
+    <section class="forms-grid" aria-label="Inventory actions">
+      <article class="panel">
+        <div class="section-head"><div><p class="eyebrow">01 · Set up</p><h2>Add a product</h2></div></div>
+        <form id="product-form">
+          <div class="field-row">
+            <label>Product name <input name="name" placeholder="e.g. Wireless Mouse" maxlength="60" required /></label>
+            <label>SKU <input name="sku" placeholder="e.g. MOU-001" maxlength="24" required /></label>
+          </div>
+          <div class="field-row three">
+            <label>Current stock <input name="stock" type="number" min="0" step="1" placeholder="10" required /></label>
+            <label>Lead time (days) <input name="leadTimeDays" type="number" min="1" max="365" step="1" placeholder="4" required /></label>
+            <label>Safety stock <input name="safetyStock" type="number" min="0" step="1" placeholder="3" required /></label>
+          </div>
+          <button class="button primary" type="submit">Add product</button>
+        </form>
+      </article>
+
+      <article class="panel">
+        <div class="section-head"><div><p class="eyebrow">02 · Record activity</p><h2>Log a sale</h2></div></div>
+        <form id="sale-form">
+          <label>Product <select id="sale-product" name="productId" required><option value="">Choose product</option></select></label>
+          <div class="field-row">
+            <label>Units sold <input name="quantity" type="number" min="1" step="1" placeholder="2" required /></label>
+            <label>Sale date <input id="sale-date" name="date" type="date" required /></label>
+          </div>
+          <button class="button primary" type="submit">Record sale</button>
+        </form>
+      </article>
+    </section>
+
+    <section class="panel table-panel" aria-labelledby="inventory-heading">
+      <div class="section-head">
+        <div><p class="eyebrow">03 · Forecast</p><h2 id="inventory-heading">Inventory overview</h2></div>
+        <span class="quiet-tag">7-day simple moving average</span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Product</th><th>On hand</th><th>7-day sales</th><th>Avg./day</th><th>Reorder point</th><th>Status</th></tr></thead>
+          <tbody id="product-table"><tr><td colspan="6" class="empty">No products yet. Add one above or load sample data.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="formula">Reorder point = ceil(average daily demand × supplier lead days + safety stock). Alerts appear when stock is at or below this point.</p>
+    </section>
+
+    <section class="panel table-panel" aria-labelledby="history-heading">
+      <div class="section-head"><div><p class="eyebrow">04 · Sales record</p><h2 id="history-heading">Recent entries</h2></div></div>
+      <div class="table-scroll">
+        <table><thead><tr><th>Date</th><th>Product</th><th>Quantity</th></tr></thead>
+          <tbody id="sales-table"><tr><td colspan="3" class="empty">No sales recorded yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell site-footer">CommerceIQ · University project prototype. Data is saved only in this browser. Sample data is synthetic.</footer>
+</body>
+</html>

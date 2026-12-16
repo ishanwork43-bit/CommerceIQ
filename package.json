@@ -1,0 +1,14 @@
+{
+  "name": "commerceiq",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "University-first inventory forecasting project",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

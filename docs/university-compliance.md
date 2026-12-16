@@ -1,0 +1,49 @@
+# University compliance tracker
+
+**Sources reviewed:** Back-End Engineering (24CAI0303) rubric, 10 Aug 2026, two pages; project ideas PDF, Project #25 on pages 16–17. CA and final assessment scoring come from the rubric, while technology coverage comes from the syllabus/project ideas. These are different documents.
+
+## Official scoring (100 marks)
+
+| Assessment | Area | Marks | Evidence to build |
+| --- | --- | ---: | --- |
+| CA1 | Functionality and robustness | 10 | Working demo, validation, error handling |
+| CA1 | Code quality and technical depth | 5 | Small, readable modules |
+| CA1 | Git usage and documentation | 5 | Meaningful commits, README, architecture, setup |
+| CA1 | Presentation/deployment/usability | 5 | Usable demo and runnable instructions |
+| CA2 | Same four categories | 25 | Progress through backend/API implementation |
+| Final repository | Backend functionality and APIs | 10 | Working Express REST API and complete flows |
+| Final repository | Architecture, database, security | 5 | MongoDB/Mongoose, validation, JWT, bcrypt |
+| Final repository | Git/docs/testing | 5 | Postman, tests, Git history, docs |
+| Final repository | Robustness/deployment | 5 | Centralized errors, health/setup, Docker if relevant |
+| Viva | Technical understanding | 5 | Explain Node, Express, Mongo, middleware, async, auth |
+| Viva | Demo and explanation | 10 | Demonstrate end-to-end workflows |
+| Viva | Design and problem solving | 5 | Defend algorithms, schema, security, edge cases |
+| Viva | Communication and contribution | 5 | Clear ownership and actual Git contribution |
+
+CA1 and CA2 are **25 each**, and the final is Git repository **25** + Viva **25**. The rubric does *not* give dates or assign Phase 1/Phase 2 specifically to CA1/CA2.
+
+Other notice details: at least 75% attendance for final evaluation; regular GitHub updates are mandatory; the notice says a team *may* consist of 3–4 members. It does **not** explicitly confirm individual submissions.
+
+## Project #25 phase compliance
+
+| Requirement | Current state | Evidence |
+| --- | --- | --- |
+| Vanilla JS sales entry | Implemented | phase-1/index.html, js/app.js |
+| Browser LocalStorage | Implemented | js/storage.js |
+| Moving-average forecast | Implemented | js/forecast.js, tests |
+| Reorder-point formula | Implemented | js/forecast.js, tests |
+| DOM reorder warnings | Implemented | js/app.js |
+| React + Context | Planned | Future client/ |
+| Express forecast endpoint | Planned | Future server/ |
+| MongoDB Product & SaleRecord | Planned | Future models/ |
+| JWT auth | Planned | Future server auth |
+| Multer upload | Planned | Future upload endpoint |
+
+## Faculty confirmation required
+
+- Approval for CommerceIQ as an extended implementation of Project #25.
+- Individual vs group submission.
+- Actual CA dates and milestones.
+- Whether every advanced syllabus topic is compulsory for the project.
+
+Do not describe not-started items as implemented in demos or your resume.
