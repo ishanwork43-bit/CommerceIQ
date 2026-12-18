@@ -1,9 +1,12 @@
 import { calculateForecast, dayKey } from './forecast.js';
+import { addReceivedStock } from './inventory.js';
 import { loadState, saveState, clearState, sampleState } from './storage.js';
 
 const productForm = document.querySelector('#product-form');
 const saleForm = document.querySelector('#sale-form');
+const restockForm = document.querySelector('#restock-form');
 const saleProduct = document.querySelector('#sale-product');
+const restockProduct = document.querySelector('#restock-product');
 const saleDate = document.querySelector('#sale-date');
 const message = document.querySelector('#message');
 
@@ -16,6 +19,7 @@ try {
   showMessage(error.message, true);
   productForm.querySelector('button[type="submit"]').disabled = true;
   saleForm.querySelector('button[type="submit"]').disabled = true;
+  restockForm.querySelector('button[type="submit"]').disabled = true;
 }
 
 saleDate.max = dayKey(new Date());
@@ -56,8 +60,11 @@ function render() {
   document.querySelector('#alert-count').textContent = forecasts.filter(row => row.forecast.needsReorder).length;
 
   saleProduct.replaceChildren(new Option('Choose product', ''));
+  restockProduct.replaceChildren(new Option('Choose product', ''));
   for (const product of state.products) {
-    saleProduct.add(new Option(`${product.name} (${product.stock} left)`, product.id));
+    const label = `${product.name} (${product.stock} left)`;
+    saleProduct.add(new Option(label, product.id));
+    restockProduct.add(new Option(label, product.id));
   }
 
   const table = document.querySelector('#product-table');
@@ -159,12 +166,42 @@ saleForm.addEventListener('submit', event => {
   }
 });
 
+restockForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!state) return;
+
+  try {
+    const form = new FormData(restockForm);
+    const product = state.products.find(item => item.id === form.get('productId'));
+    if (!product) throw new Error('Choose an existing product first.');
+
+    const quantity = readNonNegativeInteger(form.get('quantity'), 'Received quantity', 1);
+    const newStock = addReceivedStock(product.stock, quantity);
+
+    // Save the next state before showing it, so a storage error leaves the UI unchanged.
+    const nextState = {
+      ...state,
+      products: state.products.map(item =>
+        item.id === product.id ? { ...item, stock: newStock } : item
+      )
+    };
+    saveState(nextState);
+    state = nextState;
+    render();
+    restockForm.reset();
+    showMessage(`Added ${quantity} unit(s) of ${product.name}. New stock: ${newStock}.`);
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+});
+
 document.querySelector('#load-demo').addEventListener('click', () => {
   if (state?.products.length && !confirm('Replace your current products and sales with synthetic sample data?')) return;
   state = sampleState();
   saveState(state);
   productForm.querySelector('button[type="submit"]').disabled = false;
   saleForm.querySelector('button[type="submit"]').disabled = false;
+  restockForm.querySelector('button[type="submit"]').disabled = false;
   render();
   showMessage('Sample data loaded. Try finding which products need a reorder.');
 });
@@ -175,6 +212,7 @@ document.querySelector('#clear-data').addEventListener('click', () => {
   state = { products: [], sales: [] };
   productForm.querySelector('button[type="submit"]').disabled = false;
   saleForm.querySelector('button[type="submit"]').disabled = false;
+  restockForm.querySelector('button[type="submit"]').disabled = false;
   render();
   showMessage('Browser demo data cleared.');
 });

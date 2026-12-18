@@ -71,9 +71,26 @@
       </article>
     </section>
 
+    <section class="panel" aria-labelledby="restock-heading">
+      <div class="section-head">
+        <div><p class="eyebrow">03 · Inventory</p><h2 id="restock-heading">Restock a product</h2></div>
+      </div>
+      <form id="restock-form">
+        <label>Product
+          <select id="restock-product" name="productId" required>
+            <option value="">Choose product</option>
+          </select>
+        </label>
+        <label>Quantity received
+          <input name="quantity" type="number" min="1" step="1" required />
+        </label>
+        <button class="button primary" type="submit">Add stock</button>
+      </form>
+    </section>
+
     <section class="panel table-panel" aria-labelledby="inventory-heading">
       <div class="section-head">
-        <div><p class="eyebrow">03 · Forecast</p><h2 id="inventory-heading">Inventory overview</h2></div>
+        <div><p class="eyebrow">04 · Forecast</p><h2 id="inventory-heading">Inventory overview</h2></div>
         <span class="quiet-tag">7-day simple moving average</span>
       </div>
       <div class="table-scroll">
@@ -86,7 +103,7 @@
     </section>
 
     <section class="panel table-panel" aria-labelledby="history-heading">
-      <div class="section-head"><div><p class="eyebrow">04 · Sales record</p><h2 id="history-heading">Recent entries</h2></div></div>
+      <div class="section-head"><div><p class="eyebrow">05 · Sales record</p><h2 id="history-heading">Recent entries</h2></div></div>
       <div class="table-scroll">
         <table><thead><tr><th>Date</th><th>Product</th><th>Quantity</th></tr></thead>
           <tbody id="sales-table"><tr><td colspan="3" class="empty">No sales recorded yet.</td></tr></tbody>

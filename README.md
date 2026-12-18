@@ -34,6 +34,7 @@ You can also use VS Code Live Server and open `phase-1/index.html`.
 
 - Add products with SKU, stock, supplier lead time, and safety stock.
 - Record a dated sale; on-hand inventory decreases, and a sale record is saved.
+- Restock existing products; quantities are validated, saved to LocalStorage, and reflected in reorder alerts.
 - Prevent duplicate SKUs, invalid quantities, and selling more units than available.
 - Store Phase 1 data in browser LocalStorage.
 - Compute a **7-day moving average** of units sold per day, including days with zero sales.
