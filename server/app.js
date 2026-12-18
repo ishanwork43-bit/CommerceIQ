@@ -1,14 +1,41 @@
 import express from 'express';
 import { calculateForecast, dayKey, daysAgo, FORECAST_DAYS } from '../phase-1/js/forecast.js';
 import { loadProducts, loadSales } from './inventoryRepository.js';
+import { authenticateUser, findAuthUser, createToken, hasSafeSecret, requireAdmin } from './auth.js';
+import { createProductRoutes } from './productRoutes.js';
+import { productStore as defaultProductStore } from './productStore.js';
 
-export function createApp({ readProducts = loadProducts, readSales = loadSales } = {}) {
+export function createApp({
+  readProducts = loadProducts,
+  readSales = loadSales,
+  loginUser = authenticateUser,
+  findUser = findAuthUser,
+  productStore = defaultProductStore,
+  jwtSecret = process.env.JWT_SECRET
+} = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '20kb' }));
 
   app.get('/api/v1/health', (req, res) => {
     res.json({ status: 'ok', service: 'commerceiq-api' });
+  });
+
+  app.post('/api/v1/auth/login', async (req, res) => {
+    if (!hasSafeSecret(jwtSecret)) {
+      return res.status(503).json({ error: 'Authentication is not configured.' });
+    }
+    const { email, password } = req.body || {};
+    if (typeof email !== 'string' || typeof password !== 'string' ||
+        email.length > 254 || password.length > 128 || !email.trim() || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
+
+    const user = await loginUser(email.trim().toLowerCase(), password);
+    if (!user || user.role !== 'admin') {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+    return res.json({ accessToken: createToken(user, jwtSecret), tokenType: 'Bearer', expiresIn: 3600 });
   });
 
   app.get('/api/v1/products', async (req, res) => {
@@ -18,6 +45,11 @@ export function createApp({ readProducts = loadProducts, readSales = loadSales }
       leadTimeDays: p.leadTimeDays, safetyStock: p.safetyStock
     })) });
   });
+
+  app.use('/api/v1/products', createProductRoutes({
+    store: productStore,
+    adminOnly: requireAdmin(jwtSecret, findUser)
+  }));
 
   app.get(['/api/inventory/forecast', '/api/v1/inventory/forecast'], async (req, res) => {
     const productId = req.query.productId;

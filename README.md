@@ -4,7 +4,7 @@
 
 University-first Backend Engineering project based on **Project #25 — Inventory Reorder Point & Demand Forecasting Tool** from the supplied project ideas.
 
-> Current status: **Phase 1 works; Phase 2 now includes a MongoDB-backed read-only Express API**. A real database connection still needs local verification. JWT, React, recommendations and advanced services are pending.
+> Current status: **Phase 1 and MongoDB-backed forecast API work; admin JWT login and protected Product CRUD are now implemented in code.** These new routes still need local tests and live Atlas verification. React, sales write APIs and recommendations are pending.
 
 ## What problem does it solve?
 
@@ -47,7 +47,7 @@ Both read MongoDB data. Phase 1 remains separate and uses LocalStorage.
 Run `npm test` after installing. API tests use injected data and **do not** prove
 that a real MongoDB connection works. Verify the running API with your database.
 
-See [database setup](docs/database-setup.md) and [API notes](docs/api.md).
+See [database setup](docs/database-setup.md), [API notes](docs/api.md), and the new [admin + CRUD guide](docs/auth-and-crud.md).
 
 ## What works today
 
@@ -60,13 +60,13 @@ See [database setup](docs/database-setup.md) and [API notes](docs/api.md).
 - Compute **reorder point = ceil(average daily demand × lead time + safety stock)**.
 - Mark products that have reached or fallen below the reorder point.
 - Load synthetic example data and clear the demo when needed.
-- Express read-only products and forecast endpoints backed by Mongoose/MongoDB (live DB verification pending).
+- Express product CRUD APIs with admin JWT protection, input validation and a sales-history delete guard (local verification pending).
 
 ## What comes next
 
 **Phase 1 completion:** Explain and test edge cases; build the optional association-rule (support/confidence/lift) recommendation feature. This is an *extension* — not a replacement for the university algorithm.
 
-**Phase 2:** MongoDB-backed read APIs are written. Next: JWT authentication, secure inventory/sales write APIs, Multer product uploads, and React with Context alerts. Order processing, analytics, tests and deployment follow once the university core is stable.
+**Phase 2:** JWT-protected product CRUD code is added. Next: sales write APIs with stock safety, Multer uploads, and React with Context alerts. Order processing, analytics, tests and deployment follow once the university core is stable.
 
 See [University compliance](docs/university-compliance.md), [requirements](docs/requirements.md) and [architecture](docs/architecture.md).
 
