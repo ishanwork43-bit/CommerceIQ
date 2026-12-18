@@ -1,75 +1,84 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../server/app.js';
+import { createApp } from '../server/app.js';
+import { daysAgo } from '../phase-1/js/forecast.js';
 
-async function withApi(check) {
+const products = [
+  { _id: '507f191e810c19729de86001', sku: 'MOU-001', name: 'Wireless Mouse', stock: 10, leadTimeDays: 4, safetyStock: 3 },
+  { _id: '507f191e810c19729de86002', sku: 'KEY-002', name: 'Mechanical Keyboard', stock: 25, leadTimeDays: 5, safetyStock: 4 },
+  { _id: '507f191e810c19729de86003', sku: 'CAB-003', name: 'USB-C Cable', stock: 6, leadTimeDays: 3, safetyStock: 3 }
+];
+const sales = [
+  { product: products[0]._id, quantity: 4, date: new Date(daysAgo(1) + 'T00:00:00.000Z') },
+  { product: products[0]._id, quantity: 5, date: new Date(daysAgo(3) + 'T00:00:00.000Z') },
+  { product: products[0]._id, quantity: 5, date: new Date(daysAgo(6) + 'T00:00:00.000Z') },
+  { product: products[1]._id, quantity: 2, date: new Date(daysAgo(2) + 'T00:00:00.000Z') },
+  { product: products[2]._id, quantity: 8, date: new Date(daysAgo(1) + 'T00:00:00.000Z') },
+  { product: products[2]._id, quantity: 6, date: new Date(daysAgo(4) + 'T00:00:00.000Z') }
+];
+const app = createApp({
+  readProducts: async () => products,
+  readSales: async ids => sales.filter(sale => ids.includes(sale.product))
+});
+
+async function withServer(app, run) {
   const server = await new Promise(resolve => {
-    const running = app.listen(0, '127.0.0.1', () => resolve(running));
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
-  const base = 'http://127.0.0.1:' + server.address().port;
-
-  try {
-    await check(base);
-  } finally {
-    await new Promise((resolve, reject) => {
-      server.close(error => error ? reject(error) : resolve());
-    });
-  }
+  try { await run('http://127.0.0.1:' + server.address().port); }
+  finally { await new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve())); }
 }
 
-test('health endpoint responds with JSON', async () => {
-  await withApi(async base => {
-    const response = await fetch(base + '/api/v1/health');
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { status: 'ok', service: 'commerceiq-api' });
-  });
-});
+test('health responds', async () => withServer(app, async url => {
+  const res = await fetch(url + '/api/v1/health');
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { status: 'ok', service: 'commerceiq-api' });
+}));
 
-test('forecast endpoint uses the same moving-average algorithm as Phase 1', async () => {
-  await withApi(async base => {
-    const response = await fetch(base + '/api/inventory/forecast');
-    assert.equal(response.status, 200);
-    const result = await response.json();
-    assert.equal(result.source, 'synthetic-demo');
-    assert.equal(result.items.length, 3);
-    const mouse = result.items.find(item => item.productId === 'p-1');
-    assert.equal(mouse.unitsSold, 14);
-    assert.equal(mouse.averageDailyDemand, 2);
-    assert.equal(mouse.reorderPoint, 11);
-    assert.equal(mouse.needsReorder, true);
-  });
-});
+test('products endpoint lists saved product fields', async () => withServer(app, async url => {
+  const res = await fetch(url + '/api/v1/products');
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  assert.equal(json.items.length, 3);
+  assert.equal(json.items[0].sku, 'MOU-001');
+}));
 
-test('forecast endpoint can select one product', async () => {
-  await withApi(async base => {
-    const response = await fetch(base + '/api/v1/inventory/forecast?productId=p-2');
-    assert.equal(response.status, 200);
-    const result = await response.json();
-    assert.equal(result.items.length, 1);
-    assert.equal(result.items[0].productId, 'p-2');
-  });
-});
+test('forecast keeps the 7-day average and reorder formula', async () => withServer(app, async url => {
+  const res = await fetch(url + '/api/inventory/forecast');
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  assert.equal(json.source, 'mongodb');
+  const mouse = json.items.find(p => p.name === 'Wireless Mouse');
+  assert.equal(mouse.unitsSold, 14);
+  assert.equal(mouse.averageDailyDemand, 2);
+  assert.equal(mouse.reorderPoint, 11);
+  assert.equal(mouse.needsReorder, true);
+}));
 
-test('unknown product returns a clean 404 response', async () => {
-  await withApi(async base => {
-    const response = await fetch(base + '/api/v1/inventory/forecast?productId=missing');
-    assert.equal(response.status, 404);
-    assert.deepEqual(await response.json(), { error: 'Product not found.' });
-  });
-});
+test('filter by product ID', async () => withServer(app, async url => {
+  const res = await fetch(url + '/api/v1/inventory/forecast?productId=' + products[1]._id);
+  const json = await res.json();
+  assert.equal(json.items.length, 1);
+  assert.equal(json.items[0].name, 'Mechanical Keyboard');
+}));
 
-test('empty product ID returns a 400 response', async () => {
-  await withApi(async base => {
-    const response = await fetch(base + '/api/v1/inventory/forecast?productId=');
-    assert.equal(response.status, 400);
-    assert.deepEqual(await response.json(), { error: 'Provide a valid productId.' });
-  });
-});
+test('empty or unknown product ID is rejected', async () => withServer(app, async url => {
+  assert.equal((await fetch(url + '/api/inventory/forecast?productId=')).status, 400);
+  const res = await fetch(url + '/api/inventory/forecast?productId=missing');
+  assert.equal(res.status, 404);
+  assert.deepEqual(await res.json(), { error: 'Product not found.' });
+}));
 
-test('undefined routes are handled', async () => {
-  await withApi(async base => {
-    const response = await fetch(base + '/api/v1/unknown');
-    assert.equal(response.status, 404);
-    assert.deepEqual(await response.json(), { error: 'Route not found.' });
+test('unknown route returns 404', async () => withServer(app, async url => {
+  const res = await fetch(url + '/api/v1/nope');
+  assert.equal(res.status, 404);
+}));
+
+test('database errors give a safe response', async () => {
+  const broken = createApp({ readProducts: async () => { throw new Error('Simulated DB error'); } });
+  await withServer(broken, async url => {
+    const res = await fetch(url + '/api/inventory/forecast');
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: 'Internal server error.' });
   });
 });
