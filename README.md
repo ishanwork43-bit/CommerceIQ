@@ -4,7 +4,7 @@
 
 University-first Backend Engineering project based on **Project #25 — Inventory Reorder Point & Demand Forecasting Tool** from the supplied project ideas.
 
-> Current status: **Phase 1, working first slice**. Phase 2 MERN, recommendations, and other advanced services are **planned, not implemented**.
+> Current status: **Phase 1 works; Phase 2 Express API started with synthetic demo data**. MongoDB, JWT, React, recommendations and other advanced services are **planned, not implemented**.
 
 ## What problem does it solve?
 
@@ -30,6 +30,32 @@ npm test
 
 You can also use VS Code Live Server and open `phase-1/index.html`.
 
+## Try the Express API (early Phase 2)
+
+Install the backend dependency once:
+
+    npm install
+
+Start the API server in a second Terminal:
+
+    npm run api:dev
+
+Open <http://localhost:4000/api/v1/health> to check the server, or
+<http://localhost:4000/api/inventory/forecast> to view the demand forecasts.
+
+Example filtered request: <http://localhost:4000/api/v1/inventory/forecast?productId=p-1>.
+
+The forecast API **currently uses synthetic server-side sample data**, not browser LocalStorage
+and not MongoDB. This is an initial HTTP/API milestone, **not a finished MERN backend**.
+
+After installing dependencies, run:
+
+    npm test
+
+The install creates a package-lock.json file; keep and commit it for reproducible installs.
+
+See [API notes](docs/api.md) for routes, sample output and error cases.
+
 ## What works today
 
 - Add products with SKU, stock, supplier lead time, and safety stock.
@@ -41,12 +67,13 @@ You can also use VS Code Live Server and open `phase-1/index.html`.
 - Compute **reorder point = ceil(average daily demand × lead time + safety stock)**.
 - Mark products that have reached or fallen below the reorder point.
 - Load synthetic example data and clear the demo when needed.
+- Express health + read-only forecast endpoints backed by separate **synthetic** server fixtures (not MongoDB yet).
 
 ## What comes next
 
 **Phase 1 completion:** Explain and test edge cases; build the optional association-rule (support/confidence/lift) recommendation feature. This is an *extension* — not a replacement for the university algorithm.
 
-**Phase 2:** React (including Context-based alerts), Express API including `GET /api/inventory/forecast`, MongoDB/Mongoose `Product` and `SaleRecord`, JWT authentication and Multer product images. Order processing, analytics, tests and deployment follow once the university core is stable.
+**Phase 2:** Connect the working read-only Express forecast API to MongoDB/Mongoose `Product` and `SaleRecord`, then add JWT authentication, Multer product images, and React (including Context-based alerts). Order processing, analytics, tests and deployment follow once the university core is stable.
 
 See [University compliance](docs/university-compliance.md), [requirements](docs/requirements.md) and [architecture](docs/architecture.md).
 

@@ -1,6 +1,6 @@
 # Architecture and design choices
 
-## Today — Phase 1 only
+## Phase 1 — browser prototype
 
 ```
 Browser form --> app.js --> forecast.js (pure calculations)
@@ -12,7 +12,19 @@ Browser form --> app.js --> forecast.js (pure calculations)
 
 We separate forecast calculations from UI code so the algorithm can be tested without a browser. The browser holds all Phase 1 data. **This is not secure multi-user storage.** Do not use real customer information.
 
-## Planned Phase 2, not implemented
+## Phase 2 — current Express API milestone
+
+    GET /api/v1/health -----------------> Express app health response
+    GET /api/inventory/forecast --------> Express app -> Phase 1 pure forecast function
+                                                       |
+                                                       +--> synthetic server fixtures
+
+The API currently uses demo arrays in server/demoData.js, **not MongoDB**. The backend
+reuses the pure Phase 1 forecast logic for a consistent seven-day moving average.
+This is temporary; migrate the source of product and sale records to MongoDB next.
+The browser's LocalStorage data does **not** sync with this demo API yet.
+
+## Planned remaining Phase 2 work
 
 ```
 React dashboard --> Express REST API --> Mongoose --> MongoDB
