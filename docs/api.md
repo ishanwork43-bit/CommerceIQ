@@ -1,56 +1,39 @@
-# CommerceIQ API — early Phase 2
+# CommerceIQ API — MongoDB milestone
 
-The current API uses synthetic in-memory fixtures. It has no database, auth, or
-write endpoints yet. Don't send private information to this demo.
+The API now reads Product and SaleRecord documents using Mongoose.
+It has **no authentication or write endpoints yet**; use only demo data.
 
 ## Run
 
-1. Install the dependency: npm install
-2. Start the server: npm run api:dev
-3. Run all tests: npm test
-
-The Phase 1 site still runs separately using npm run dev on port 5500.
+1. Run `npm install`.
+2. Configure your own MongoDB URI in a private `.env` (see [setup](database-setup.md)).
+3. Run `npm run db:seed` to insert the synthetic demo dataset.
+4. Run `npm run api:dev` and visit the endpoints below.
 
 ## GET /api/v1/health
 
-Returns HTTP 200:
+Returns HTTP 200: `{"status":"ok","service":"commerceiq-api"}`.
+The server starts only after an initial MongoDB connection.
 
-    {"status":"ok","service":"commerceiq-api"}
+## GET /api/v1/products
+
+Lists saved products with `id` (MongoDB ObjectId), `sku`, `name`,
+`stock`, `leadTimeDays`, and `safetyStock`.
 
 ## GET /api/inventory/forecast
 
-Also available at GET /api/v1/inventory/forecast.
+Also accessible at `GET /api/v1/inventory/forecast`.
+Optional query: `?productId=<MongoDB ObjectId>` (obtain ID from products API).
 
-Query parameter (optional): productId, for example ?productId=p-1.
+Returns JSON with `source: "mongodb"`, `forecastDays: 7` and an `items`
+array. Each item includes productId, name, stock, unitsSold, averageDailyDemand,
+reorderPoint and needsReorder.
 
-Returns HTTP 200 with this shape (values based on synthetic data):
+- Missing/empty productId value: returns all products or HTTP 400, respectively.
+- Unknown productId: HTTP 404.
+- Unknown route: HTTP 404.
+- Unexpected database error: HTTP 500 with a generic response (no stack trace).
 
-    {
-      "source": "synthetic-demo",
-      "forecastDays": 7,
-      "items": [
-        {
-          "productId": "p-1",
-          "name": "Wireless Mouse",
-          "stock": 10,
-          "unitsSold": 14,
-          "averageDailyDemand": 2,
-          "reorderPoint": 11,
-          "needsReorder": true
-        }
-      ]
-    }
-
-If no productId is given, items contains all three demo products.
-
-## Error handling
-
-- Empty productId: 400 / Provide a valid productId.
-- Unknown productId: 404 / Product not found.
-- Unrecognized route: 404 / Route not found.
-- Server failure: 500 / Internal server error (no stack trace in response).
-
-## Next
-
-Replace server/demoData.js with Mongoose Product and SaleRecord queries.
-Add authentication/authorization before creating real inventory write endpoints.
+`npm test` checks API behavior using injected fake database functions, plus
+Mongoose schema validations. **These tests do not verify the actual MongoDB
+connection.** Run the server and test live persistence separately.
