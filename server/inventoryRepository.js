@@ -2,7 +2,27 @@ import Product from './models/Product.js';
 import SaleRecord from './models/SaleRecord.js';
 
 export async function loadProducts() {
-  return Product.find().sort({ name: 1 }).lean();
+  return Product.find({ archivedAt: null }).sort({ name: 1 }).lean();
+}
+
+export async function recordSale({ productId, quantity, date }) {
+  return Product.db.transaction(async session => {
+    const activeProduct = { _id: productId, archivedAt: null };
+    // Check stock in the write itself so competing sales cannot oversell.
+    const product = await Product.findOneAndUpdate(
+      { ...activeProduct, stock: { $gte: quantity } },
+      { $inc: { stock: -quantity } },
+      { session, returnDocument: 'after' }
+    );
+    if (!product) {
+      const exists = await Product.exists(activeProduct).session(session);
+      return { error: exists ? 'insufficient_stock' : 'product_not_found' };
+    }
+
+    const sale = new SaleRecord({ product: product._id, quantity, date });
+    await sale.save({ session });
+    return { sale, remainingStock: product.stock };
+  });
 }
 
 export async function loadSales(productIds, firstDay, lastDay) {

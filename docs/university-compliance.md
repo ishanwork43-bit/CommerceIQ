@@ -34,9 +34,9 @@ Other notice details: at least 75% attendance for final evaluation; regular GitH
 | Reorder-point formula | Implemented | js/forecast.js, tests |
 | DOM reorder warnings | Implemented | js/app.js |
 | React + Context | Planned | Future client/ |
-| Express forecast endpoint | MongoDB-backed route coded, live DB test pending | server/app.js, tests/api.test.js |
-| MongoDB Product & SaleRecord | Mongoose models coded, live DB test pending | server/models/, server/db.js, scripts/seed-db.mjs |
-| JWT auth | Planned | Future server auth |
+| Express forecast endpoint | Implemented and tested on a local replica set | server/app.js, tests/sales.mongo.js |
+| MongoDB Product & SaleRecord | Transactional sales tested on a local replica set | server/models/, server/inventoryRepository.js, tests/sales.mongo.js |
+| JWT auth | Implemented for admin writes | server/auth.js, tests/products.test.js, tests/sales.test.js |
 | Multer upload | Planned | Future upload endpoint |
 
 ## Faculty confirmation required

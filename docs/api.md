@@ -1,39 +1,87 @@
-# CommerceIQ API — MongoDB milestone
+# CommerceIQ v0.5 API
 
-The API now reads Product and SaleRecord documents using Mongoose.
-It has **no authentication or write endpoints yet**; use only demo data.
+Run `npm ci`, follow [database setup](database-setup.md) and [admin setup](auth-and-crud.md),
+then start the API with `npm run api:dev`. The default base URL is `http://localhost:4000`.
+Sales require a MongoDB replica set or a transaction-capable Atlas cluster.
 
-## Run
+## POST /api/v1/sales
 
-1. Run `npm install`.
-2. Configure your own MongoDB URI in a private `.env` (see [setup](database-setup.md)).
-3. Run `npm run db:seed` to insert the synthetic demo dataset.
-4. Run `npm run api:dev` and visit the endpoints below.
+Log in with `POST /api/v1/auth/login` and send the returned token in
+`Authorization: Bearer <accessToken>`. Use `Content-Type: application/json`.
+Get an active product ID from `GET /api/v1/products`.
 
-## GET /api/v1/health
+```json
+{
+  "productId": "507f191e810c19729de86001",
+  "quantity": 3,
+  "date": "2025-03-14"
+}
+```
 
-Returns HTTP 200: `{"status":"ok","service":"commerceiq-api"}`.
-The server starts only after an initial MongoDB connection.
+All three fields are required. Extra fields are rejected.
 
-## GET /api/v1/products
+- `productId` must be a 24-character hexadecimal MongoDB ID.
+- `quantity` must be a positive safe integer, at most the available stock.
+- `date` must be a real calendar date in `YYYY-MM-DD` format, today or earlier
+  by the server's calendar. The API stores the date at UTC midnight.
 
-Lists saved products with `id` (MongoDB ObjectId), `sku`, `name`,
-`stock`, `leadTimeDays`, and `safetyStock`.
+Example response with HTTP 201 for a product that had 10 units in stock
+
+```json
+{
+  "sale": {
+    "id": "507f191e810c19729de86002",
+    "productId": "507f191e810c19729de86001",
+    "quantity": 3,
+    "date": "2025-03-14"
+  },
+  "remainingStock": 7
+}
+```
+
+MongoDB checks available stock and subtracts the quantity in one update.
+A transaction commits that update and the sale together. If the insert fails,
+the stock change rolls back. Each successful POST records a separate sale.
+
+| HTTP | Meaning |
+| --- | --- |
+| 400 | Invalid JSON or sale fields |
+| 401 / 403 | Missing or invalid token / no active admin access |
+| 404 | Product missing or archived |
+| 409 | Insufficient stock |
+| 500 | Database or transaction failure, including standalone MongoDB |
+| 503 | Authentication is not configured |
+
+## Products and inventory
+
+See the [product routes](auth-and-crud.md) for request examples.
+Product creation accepts initial stock. To adjust stock with `PATCH /api/v1/products/:id`,
+send both the count just read and the desired count, e.g. `{"expectedStock":7,"stock":12}`.
+If the count has changed, the entire edit fails with 409. Read the product again
+and review the adjustment. Other edits, such as a name change, need neither field.
+
+`DELETE /api/v1/products/:id` returns 204 and archives the product. Its SKU stays
+reserved and its sales keep their product reference. Lists and forecasts omit
+archived products. Direct reads, edits, repeat deletes and new sales return 404.
 
 ## GET /api/inventory/forecast
 
-Also accessible at `GET /api/v1/inventory/forecast`.
-Optional query: `?productId=<MongoDB ObjectId>` (obtain ID from products API).
+Also available at `GET /api/v1/inventory/forecast`. An optional
+`?productId=<id>` selects one product. An empty ID returns 400 and an
+unknown or archived ID returns 404.
 
-Returns JSON with `source: "mongodb"`, `forecastDays: 7` and an `items`
-array. Each item includes productId, name, stock, unitsSold, averageDailyDemand,
-reorderPoint and needsReorder.
+The response includes `source`, `forecastDays` and `items`. Each item includes
+productId, name, stock, unitsSold, averageDailyDemand, reorderPoint and needsReorder.
+The calculation counts today and the six preceding calendar days. Older sales
+still reduce stock. To see the forecast change, use today's date in the POST
+example and request the forecast again.
 
-- Missing/empty productId value: returns all products or HTTP 400, respectively.
-- Unknown productId: HTTP 404.
-- Unknown route: HTTP 404.
-- Unexpected database error: HTTP 500 with a generic response (no stack trace).
+## Health and tests
 
-`npm test` checks API behavior using injected fake database functions, plus
-Mongoose schema validations. **These tests do not verify the actual MongoDB
-connection.** Run the server and test live persistence separately.
+`GET /api/v1/health` returns `{"status":"ok","service":"commerceiq-api"}` after startup.
+
+- `npm test` runs offline tests with injected data and Mongoose validation.
+- `npm run test:mongo` uses a running local replica set on `127.0.0.1:27017`.
+  It creates and drops a uniquely named test database, ignoring `.env`.
+  It checks concurrent purchases, stale edits, forecast dates, archival and
+  rollback. The rollback test deliberately triggers a document validation error.

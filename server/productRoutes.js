@@ -17,8 +17,12 @@ function validateInput(body, partial = false) {
     return { error: 'Provide a product object.' };
   }
   const keys = Object.keys(body);
-  if (!keys.length || keys.some(key => !fields.includes(key))) {
-    return { error: 'Only sku, name, stock, leadTimeDays and safetyStock are allowed.' };
+  const allowed = partial ? [...fields, 'expectedStock'] : fields;
+  if (!keys.length || keys.some(key => !allowed.includes(key))) {
+    return { error: 'Provide one or more valid product fields.' };
+  }
+  if (partial && Object.hasOwn(body, 'stock') !== Object.hasOwn(body, 'expectedStock')) {
+    return { error: 'Provide stock and expectedStock together for a stock adjustment.' };
   }
   if (!partial && fields.some(field => !Object.hasOwn(body, field))) {
     return { error: 'All five product fields are required.' };
@@ -34,7 +38,12 @@ function validateInput(body, partial = false) {
     data.name = data.name.trim();
     if (data.name.length < 1 || data.name.length > 60) return { error: 'Name must be 1–60 characters.' };
   }
-  for (const [key, min, max] of [['stock', 0, Number.MAX_SAFE_INTEGER], ['leadTimeDays', 1, 365], ['safetyStock', 0, Number.MAX_SAFE_INTEGER]]) {
+  for (const [key, min, max] of [
+    ['stock', 0, Number.MAX_SAFE_INTEGER],
+    ['expectedStock', 0, Number.MAX_SAFE_INTEGER],
+    ['leadTimeDays', 1, 365],
+    ['safetyStock', 0, Number.MAX_SAFE_INTEGER]
+  ]) {
     if (Object.hasOwn(data, key) && (!Number.isSafeInteger(data[key]) || data[key] < min || data[key] > max)) {
       return { error: `${key} must be a whole number from ${min} to ${max}.` };
     }
@@ -74,7 +83,11 @@ export function createProductRoutes({ store = defaultStore, adminOnly }) {
     const { data, error } = validateInput(req.body, true);
     if (error) return res.status(400).json({ error });
     try {
-      const product = await store.update(req.params.id, data);
+      const { expectedStock, ...changes } = data;
+      const product = await store.update(req.params.id, changes, expectedStock);
+      if (!product && expectedStock !== undefined && await store.findOne(req.params.id)) {
+        return res.status(409).json({ error: 'Stock changed. Reload the product before adjusting stock.' });
+      }
       if (!product) return res.status(404).json({ error: 'Product not found.' });
       return res.json({ product: present(product) });
     } catch (failure) { return sendDatabaseError(failure, res, next); }
@@ -82,13 +95,8 @@ export function createProductRoutes({ store = defaultStore, adminOnly }) {
 
   router.delete('/:id', adminOnly, async (req, res) => {
     if (!productIdPattern.test(req.params.id)) return res.status(400).json({ error: 'Invalid product ID.' });
-    const product = await store.findOne(req.params.id);
-    if (!product) return res.status(404).json({ error: 'Product not found.' });
-    if (await store.hasSales(req.params.id)) {
-      return res.status(409).json({ error: 'Cannot delete a product with sales history.' });
-    }
-    const removed = await store.remove(req.params.id);
-    if (!removed) return res.status(404).json({ error: 'Product not found.' });
+    const archived = await store.archive(req.params.id);
+    if (!archived) return res.status(404).json({ error: 'Product not found.' });
     return res.status(204).end();
   });
 

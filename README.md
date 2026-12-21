@@ -4,7 +4,7 @@
 
 University-first Backend Engineering project based on **Project #25 — Inventory Reorder Point & Demand Forecasting Tool** from the supplied project ideas.
 
-> Current status: **Phase 1 and MongoDB-backed forecast API work; admin JWT login and protected Product CRUD are now implemented in code.** These new routes still need local tests and live Atlas verification. React, sales write APIs and recommendations are pending.
+> **v0.5 — Sales and inventory management.** Admins can record sales, adjust stock and archive products. MongoDB transactions keep stock and sales history in sync. Phase 1 still runs independently in the browser.
 
 ## What problem does it solve?
 
@@ -22,7 +22,7 @@ npm run dev
 
 Open <http://localhost:5500>. Click **Load sample data** to see a realistic demo, or enter your own products and sales.
 
-To run the pure-logic tests:
+To run the full offline test suite after installing dependencies with `npm ci`:
 
 ```bash
 npm test
@@ -32,8 +32,9 @@ You can also use VS Code Live Server and open `phase-1/index.html`.
 
 ## MongoDB-backed API — early Phase 2
 
-Run `npm install`, set up a local MongoDB or Atlas database, and copy
-`.env.example` to a private `.env` with your own `MONGODB_URI` (never commit credentials).
+Run `npm ci` and follow [database setup](docs/database-setup.md) and
+[admin setup](docs/auth-and-crud.md). Sales require a MongoDB replica set or Atlas.
+The demo seed is optional.
 
 ```bash
 npm run db:seed
@@ -44,10 +45,8 @@ Check `http://localhost:4000/api/v1/products` and
 `http://localhost:4000/api/inventory/forecast`.
 Both read MongoDB data. Phase 1 remains separate and uses LocalStorage.
 
-Run `npm test` after installing. API tests use injected data and **do not** prove
-that a real MongoDB connection works. Verify the running API with your database.
-
-See [database setup](docs/database-setup.md), [API notes](docs/api.md), and the new [admin + CRUD guide](docs/auth-and-crud.md).
+See the [API guide](docs/api.md) for sale requests and stock adjustments.
+`npm test` runs offline. `npm run test:mongo` checks transactions on a local replica set.
 
 ## What works today
 
@@ -60,13 +59,13 @@ See [database setup](docs/database-setup.md), [API notes](docs/api.md), and the 
 - Compute **reorder point = ceil(average daily demand × lead time + safety stock)**.
 - Mark products that have reached or fallen below the reorder point.
 - Load synthetic example data and clear the demo when needed.
-- Express product CRUD APIs with admin JWT protection, input validation and a sales-history delete guard (local verification pending).
+- JWT-protected product writes and `POST /api/v1/sales` with stock checks, rollback and seven-day forecast updates.
 
 ## What comes next
 
 **Phase 1 completion:** Explain and test edge cases; build the optional association-rule (support/confidence/lift) recommendation feature. This is an *extension* — not a replacement for the university algorithm.
 
-**Phase 2:** JWT-protected product CRUD code is added. Next: sales write APIs with stock safety, Multer uploads, and React with Context alerts. Order processing, analytics, tests and deployment follow once the university core is stable.
+**Phase 2:** Multer uploads and React with Context alerts are planned. Order processing, analytics, tests and deployment follow once the university core is stable.
 
 See [University compliance](docs/university-compliance.md), [requirements](docs/requirements.md) and [architecture](docs/architecture.md).
 

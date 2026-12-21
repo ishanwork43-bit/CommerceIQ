@@ -13,13 +13,13 @@ The **official Project #25** requirements come first. CommerceIQ extensions must
 - [ ] Student verifies the formula by hand and records reasoning.
 - [ ] Student records one personally implemented improvement and associated test.
 
-## Phase 2 — required from project ideas PDF (not started)
+## Phase 2 — required from project ideas PDF
 
 - [ ] React inventory dashboard and controlled sales-entry form.
 - [ ] Context-based reorder alerts.
-- [ ] Express `GET /api/inventory/forecast` implementing the same logic server-side.
-- [ ] MongoDB `Product` and `SaleRecord` collections via Mongoose.
-- [ ] JWT authentication and protected endpoints.
+- [x] Express `GET /api/inventory/forecast` implementing the same logic server-side.
+- [x] MongoDB `Product` and `SaleRecord` collections via Mongoose.
+- [x] JWT authentication and protected endpoints.
 - [ ] Multer product-image upload.
 
 ## Portfolio extensions — not official Project #25 requirements

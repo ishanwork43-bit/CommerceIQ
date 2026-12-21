@@ -1,13 +1,15 @@
 import express from 'express';
 import { calculateForecast, dayKey, daysAgo, FORECAST_DAYS } from '../phase-1/js/forecast.js';
-import { loadProducts, loadSales } from './inventoryRepository.js';
+import { loadProducts, loadSales, recordSale } from './inventoryRepository.js';
 import { authenticateUser, findAuthUser, createToken, hasSafeSecret, requireAdmin } from './auth.js';
 import { createProductRoutes } from './productRoutes.js';
+import { createSaleRoutes } from './saleRoutes.js';
 import { productStore as defaultProductStore } from './productStore.js';
 
 export function createApp({
   readProducts = loadProducts,
   readSales = loadSales,
+  saveSale = recordSale,
   loginUser = authenticateUser,
   findUser = findAuthUser,
   productStore = defaultProductStore,
@@ -46,10 +48,9 @@ export function createApp({
     })) });
   });
 
-  app.use('/api/v1/products', createProductRoutes({
-    store: productStore,
-    adminOnly: requireAdmin(jwtSecret, findUser)
-  }));
+  const adminOnly = requireAdmin(jwtSecret, findUser);
+  app.use('/api/v1/products', createProductRoutes({ store: productStore, adminOnly }));
+  app.use('/api/v1/sales', createSaleRoutes({ saveSale, adminOnly }));
 
   app.get(['/api/inventory/forecast', '/api/v1/inventory/forecast'], async (req, res) => {
     const productId = req.query.productId;

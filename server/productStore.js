@@ -1,12 +1,18 @@
 import Product from './models/Product.js';
-import SaleRecord from './models/SaleRecord.js';
+
+function activeProduct(id) {
+  return { _id: id, archivedAt: null };
+}
 
 export const productStore = {
-  findOne: id => Product.findById(id).lean(),
+  findOne: id => Product.findOne(activeProduct(id)).lean(),
   create: data => Product.create(data),
-  update: (id, data) => Product.findByIdAndUpdate(id, { $set: data }, {
-    new: true, runValidators: true
-  }),
-  hasSales: id => SaleRecord.exists({ product: id }),
-  remove: id => Product.findByIdAndDelete(id)
+  update(id, changes, expectedStock) {
+    const filter = activeProduct(id);
+    if (expectedStock !== undefined) filter.stock = expectedStock;
+    return Product.findOneAndUpdate(filter, { $set: changes }, {
+      returnDocument: 'after', runValidators: true
+    });
+  },
+  archive: id => Product.findOneAndUpdate(activeProduct(id), { $set: { archivedAt: new Date() } })
 };

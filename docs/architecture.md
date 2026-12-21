@@ -8,26 +8,29 @@ Browser forms -> app.js -> forecast.js -> DOM reorder alerts
 
 This is a browser prototype. It never connects to MongoDB.
 
-## Phase 2 — database-backed read API
+## Phase 2 — inventory API
 
 Browser/API client -> Express routes -> inventoryRepository -> Mongoose -> MongoDB
                              |
                              +-> forecast.js (same 7-day calculation)
 
-Product model: SKU, name, stock, leadTimeDays, safetyStock.
+Product fields include SKU, name, stock, leadTimeDays, safetyStock and archivedAt.
 SaleRecord model: product reference, quantity, date.
 
-The API reads both collections when a MongoDB connection is configured.
+The forecast reads active products and their recent sales. Admin JWT middleware
+protects product and sale writes. A sale uses one MongoDB session for the
+conditional stock decrement and sale insert. Manual adjustments match the
+last known stock count. Archival timestamps the product and keeps sale references
+intact. A null archive filter also matches products created before v0.5.
 A seed script adds synthetic example data without overwriting stock.
 Database connection must succeed before the HTTP server starts.
 
 Important: API unit tests inject fake data functions to avoid requiring a
-database. Actual MongoDB connectivity must be tested separately.
+database. Run `npm run test:mongo` for live checks on a local replica set.
 
 ## Next development milestones
 
-- JWT authentication with owner/staff permissions.
-- Safe server-side sales/restock writes that cannot oversell inventory.
+- Owner/staff permissions.
 - Multer product image upload.
 - React with Context-based reorder alerts.
 - Optional analytics and recommendations after the official core.

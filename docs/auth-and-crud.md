@@ -1,14 +1,14 @@
-# CommerceIQ v0.4 — Product CRUD and admin login
+# CommerceIQ v0.5 — Product management and admin login
 
-This milestone adds product create, read, update and delete APIs. Writes need
+Product creation, editing, archival and sales require
 an admin JWT. Public reads still reveal inventory details, so don't deploy this
 prototype with confidential store data. More security work is pending.
 
 ## First-time setup
 
-1. Run `npm install` after applying the update.
+1. Run `npm ci` to install the locked dependencies.
 2. Keep your existing **private** `.env` with `MONGODB_URI`.
-3. Generate a random secret locally:
+3. If you already have a JWT secret, keep it and skip to step 5. Otherwise generate one locally.
    `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`
 4. Paste the generated string into `JWT_SECRET=` in `.env`.
 5. Add `ADMIN_EMAIL=` and `ADMIN_PASSWORD=` to your **private** `.env`.
@@ -28,8 +28,9 @@ chat, a screenshot or GitHub. `.gitignore` already excludes `.env`.
 | GET | `/api/v1/products` | None | List products |
 | GET | `/api/v1/products/:id` | None | Read a product |
 | POST | `/api/v1/products` | Admin Bearer JWT | Add a product |
-| PATCH | `/api/v1/products/:id` | Admin Bearer JWT | Update allowed fields |
-| DELETE | `/api/v1/products/:id` | Admin Bearer JWT | Delete a product without sales |
+| PATCH | `/api/v1/products/:id` | Admin Bearer JWT | Edit details or adjust stock with expectedStock |
+| DELETE | `/api/v1/products/:id` | Admin Bearer JWT | Archive a product |
+| POST | `/api/v1/sales` | Admin Bearer JWT | [Record a sale](api.md) |
 | GET | `/api/inventory/forecast` | None | Existing reorder forecasting |
 
 First, log in with POST `/api/v1/auth/login` and JSON body:
@@ -54,27 +55,14 @@ Example product POST JSON:
 }
 ```
 
-Example PATCH JSON: `{ "stock": 12 }`. Product IDs are MongoDB IDs from
-`GET /api/v1/products`. Updating stock is currently an admin adjustment,
-not a complete audited stock movement flow.
+For a name change, PATCH `{ "name": "Desk Mouse" }`. For an inventory adjustment
+from 15 to 20, PATCH `{ "expectedStock": 15, "stock": 20 }`. Read the current count
+from `GET /api/v1/products/:id` first. Use the [sales route](api.md) for purchases
+so the forecast includes the units sold.
 
-Expected responses: create 201; read/update 200; delete 204; invalid
-input 400; missing/expired token 401; forbidden 403; missing product 404;
-duplicate SKU or sales-history delete 409.
+Creation returns 201, reads and edits return 200, and archival returns 204.
+Invalid input returns 400, authentication failures return 401 or 403, and
+missing or archived products return 404. Duplicate SKUs and stale stock edits
+return 409. Archival preserves sales history and keeps the SKU reserved.
 
-**Deletion rule:** Products with sales history cannot be deleted. Use a
-newly created test product with no sales to test deletion. Existing sample
-products already have sale records.
-
-## Tests and remaining work
-
-`npm test` checks request validation, auth handling, duplicate SKUs,
-create/update/delete behavior and existing forecasts using fake repositories.
-These tests do **not** verify real MongoDB transactions or actual Atlas CRUD.
-Check persistence by creating a test product, restarting the server and
-reading it again.
-
-Before public production use, implement login rate limiting, better
-monitoring, audit logs for inventory edits, stock-safe sales writes,
-role management, and read authorization as required. This prototype is
-for local development and university evaluation, not real customer data.
+See [API tests](api.md#health-and-tests) for offline and local MongoDB checks.

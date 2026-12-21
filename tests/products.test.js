@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withServer, request } from './http.js';
 import { createApp } from '../server/app.js';
 
 const A = '507f191e810c19729de86001';
@@ -11,8 +12,9 @@ function createFixture() {
     _id: A, sku: 'MOU-001', name: 'Wireless Mouse', stock: 10,
     leadTimeDays: 4, safetyStock: 3
   }]]);
+  const active = id => records.get(id)?.archivedAt ? null : records.get(id);
   const store = {
-    findOne: async id => records.get(id) || null,
+    findOne: async id => active(id),
     create: async data => {
       if ([...records.values()].some(p => p.sku === data.sku)) {
         const error = new Error('duplicate'); error.code = 11000; throw error;
@@ -21,9 +23,9 @@ function createFixture() {
       records.set(B, product);
       return product;
     },
-    update: async (id, data) => {
-      const old = records.get(id);
-      if (!old) return null;
+    update: async (id, data, expectedStock) => {
+      const old = active(id);
+      if (!old || (expectedStock !== undefined && old.stock !== expectedStock)) return null;
       if ([...records.values()].some(p => p._id !== id && p.sku === data.sku)) {
         const error = new Error('duplicate'); error.code = 11000; throw error;
       }
@@ -31,15 +33,14 @@ function createFixture() {
       records.set(id, updated);
       return updated;
     },
-    hasSales: async id => id === A,
-    remove: async id => {
-      const product = records.get(id);
-      records.delete(id);
-      return product || null;
+    archive: async id => {
+      const product = active(id);
+      if (product) product.archivedAt = new Date();
+      return product;
     }
   };
   const app = createApp({
-    readProducts: async () => [...records.values()],
+    readProducts: async () => [...records.values()].filter(p => !p.archivedAt),
     readSales: async () => [],
     productStore: store,
     loginUser: async (email, password) =>
@@ -50,27 +51,6 @@ function createFixture() {
     jwtSecret: secret
   });
   return { app, records };
-}
-
-async function withServer(app, run) {
-  const server = await new Promise(resolve => {
-    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
-  });
-  try { await run('http://127.0.0.1:' + server.address().port); }
-  finally {
-    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  }
-}
-
-async function request(base, path, { method = 'GET', body, token } = {}) {
-  return fetch(base + path, {
-    method,
-    headers: {
-      ...(body ? { 'content-type': 'application/json' } : {}),
-      ...(token ? { authorization: 'Bearer ' + token } : {})
-    },
-    ...(body ? { body: JSON.stringify(body) } : {})
-  });
 }
 
 async function login(base) {
@@ -125,7 +105,7 @@ test('admin can create and update a product, and duplicate SKUs return 409', asy
     assert.equal(newProduct.name, 'USB-C Cable');
 
     const updated = await request(base, '/api/v1/products/' + B, {
-      method: 'PATCH', token, body: { stock: 20 }
+      method: 'PATCH', token, body: { stock: 20, expectedStock: 8 }
     });
     assert.equal(updated.status, 200);
     assert.equal((await updated.json()).product.stock, 20);
@@ -149,7 +129,7 @@ test('reject unknown fields, unsafe stock and invalid product IDs', async () => 
     });
     assert.equal(invalidStock.status, 400);
     const fractionalStock = await request(base, '/api/v1/products/' + A, {
-      method: 'PATCH', token, body: { stock: 2.4 }
+      method: 'PATCH', token, body: { stock: 2.4, expectedStock: 10 }
     });
     assert.equal(fractionalStock.status, 400);
     assert.equal((await request(base, '/api/v1/products/bad-id', {
@@ -158,11 +138,34 @@ test('reject unknown fields, unsafe stock and invalid product IDs', async () => 
   });
 });
 
-test('cannot delete a product with existing sales history', async () => {
-  await withServer(createFixture().app, async base => {
+test('stock adjustments require the current count and metadata edits leave stock alone', async () => {
+  const { app, records } = createFixture();
+  await withServer(app, async base => {
     const token = await login(base);
-    const response = await request(base, '/api/v1/products/' + A, { method: 'DELETE', token });
-    assert.equal(response.status, 409);
+    const patch = body => request(base, '/api/v1/products/' + A, { method: 'PATCH', token, body });
+    for (const body of [{ stock: 12 }, { expectedStock: 10 }, { stock: 12, expectedStock: -1 }]) {
+      assert.equal((await patch(body)).status, 400);
+    }
+    assert.equal((await patch({ stock: 12, expectedStock: 9, name: 'Stale' })).status, 409);
+    assert.equal(records.get(A).name, 'Wireless Mouse');
+    assert.equal((await patch({ name: 'Mouse' })).status, 200);
+    assert.equal(records.get(A).stock, 10);
+  });
+});
+
+test('archive keeps the product but hides it from reads, forecasts and edits', async () => {
+  const { app, records } = createFixture();
+  await withServer(app, async base => {
+    const token = await login(base);
+    const path = '/api/v1/products/' + A;
+    assert.equal((await request(base, path, { method: 'DELETE', token })).status, 204);
+    assert.ok(records.get(A).archivedAt);
+    assert.equal((await request(base, path)).status, 404);
+    assert.equal((await request(base, path, { method: 'PATCH', token, body: { name: 'Mouse' } })).status, 404);
+    assert.equal((await request(base, path, { method: 'DELETE', token })).status, 404);
+    for (const url of ['/api/v1/products', '/api/v1/inventory/forecast']) {
+      assert.deepEqual((await (await request(base, url)).json()).items, []);
+    }
   });
 });
 
