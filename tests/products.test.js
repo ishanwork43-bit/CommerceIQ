@@ -79,9 +79,10 @@ test('valid login returns a JWT, invalid credentials are rejected', async () => 
 
 test('product reads return a record or clean errors', async () => {
   await withServer(createFixture().app, async base => {
-    assert.equal((await request(base, '/api/v1/products/' + A)).status, 200);
-    assert.equal((await request(base, '/api/v1/products/bad-id')).status, 400);
-    assert.equal((await request(base, '/api/v1/products/' + B)).status, 404);
+    const token = await login(base);
+    assert.equal((await request(base, '/api/v1/products/' + A, { token })).status, 200);
+    assert.equal((await request(base, '/api/v1/products/bad-id', { token })).status, 400);
+    assert.equal((await request(base, '/api/v1/products/' + B, { token })).status, 404);
   });
 });
 
@@ -160,11 +161,11 @@ test('archive keeps the product but hides it from reads, forecasts and edits', a
     const path = '/api/v1/products/' + A;
     assert.equal((await request(base, path, { method: 'DELETE', token })).status, 204);
     assert.ok(records.get(A).archivedAt);
-    assert.equal((await request(base, path)).status, 404);
+    assert.equal((await request(base, path, { token })).status, 404);
     assert.equal((await request(base, path, { method: 'PATCH', token, body: { name: 'Mouse' } })).status, 404);
     assert.equal((await request(base, path, { method: 'DELETE', token })).status, 404);
     for (const url of ['/api/v1/products', '/api/v1/inventory/forecast']) {
-      assert.deepEqual((await (await request(base, url)).json()).items, []);
+      assert.deepEqual((await (await request(base, url, { token })).json()).items, []);
     }
   });
 });
@@ -176,7 +177,7 @@ test('admin can delete a product that has no sales', async () => {
     assert.equal(created.status, 201);
     const removed = await request(base, '/api/v1/products/' + B, { method: 'DELETE', token });
     assert.equal(removed.status, 204);
-    assert.equal((await request(base, '/api/v1/products/' + B)).status, 404);
+    assert.equal((await request(base, '/api/v1/products/' + B, { token })).status, 404);
   });
 });
 

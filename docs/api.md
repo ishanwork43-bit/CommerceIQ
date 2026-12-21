@@ -1,13 +1,42 @@
-# CommerceIQ v0.5 API
+# CommerceIQ v0.6 API
 
 Run `npm ci`, follow [database setup](database-setup.md) and [admin setup](auth-and-crud.md),
 then start the API with `npm run api:dev`. The default base URL is `http://localhost:4000`.
 Sales require a MongoDB replica set or a transaction-capable Atlas cluster.
 
+## Access and login limits
+
+Only `GET /api/v1/health` and `POST /api/v1/auth/login` are public.
+Send the admin email and password as JSON using the [login example](auth-and-crud.md).
+On success, login returns a one-hour JWT in `accessToken`. Send
+`Authorization: Bearer <accessToken>` on every product, sale and forecast request,
+including both forecast URLs. Reads require a valid token and an existing account.
+For writes, the token and the current account must both have the admin role.
+The current account model supports admins only.
+
+Login accepts up to **five attempts per IP in any rolling 15 minutes**.
+Successful, failed and malformed requests all count. Further attempts return
+429 with `Retry-After` in seconds until the oldest attempt expires. Blocked
+requests do not extend the wait. The limit applies only to login.
+
+The in-memory limiter keeps up to 10,000 IP addresses and five timestamps per
+address. At capacity, new IPs receive 429 until an entry expires. This limit
+resets on restart and each server process keeps separate counts. Express uses
+the direct connection IP and ignores forwarded IP headers by default. Users
+behind a shared network or reverse proxy can share a limit.
+
+| HTTP | Meaning |
+| --- | --- |
+| 400 / 413 | Malformed JSON or invalid input / body exceeds 20 KB |
+| 401 | Incorrect credentials or a missing, invalid or expired token |
+| 403 | Account no longer exists or lacks the required permission |
+| 429 | Login limit reached or limiter at capacity |
+| 500 | Unexpected server error. Responses omit internal details. |
+| 503 | Authentication is not configured |
+
 ## POST /api/v1/sales
 
-Log in with `POST /api/v1/auth/login` and send the returned token in
-`Authorization: Bearer <accessToken>`. Use `Content-Type: application/json`.
+Use an admin token and `Content-Type: application/json`.
 Get an active product ID from `GET /api/v1/products`.
 
 ```json
@@ -46,11 +75,9 @@ the stock change rolls back. Each successful POST records a separate sale.
 | HTTP | Meaning |
 | --- | --- |
 | 400 | Invalid JSON or sale fields |
-| 401 / 403 | Missing or invalid token / no active admin access |
 | 404 | Product missing or archived |
 | 409 | Insufficient stock |
 | 500 | Database or transaction failure, including standalone MongoDB |
-| 503 | Authentication is not configured |
 
 ## Products and inventory
 
@@ -83,5 +110,5 @@ example and request the forecast again.
 - `npm test` runs offline tests with injected data and Mongoose validation.
 - `npm run test:mongo` uses a running local replica set on `127.0.0.1:27017`.
   It creates and drops a uniquely named test database, ignoring `.env`.
-  It checks concurrent purchases, stale edits, forecast dates, archival and
-  rollback. The rollback test deliberately triggers a document validation error.
+  It checks login, account removal, concurrent purchases, stale edits, forecast dates,
+  archival and rollback. The rollback test deliberately triggers a database failure and logs a generic error.

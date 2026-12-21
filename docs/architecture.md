@@ -17,8 +17,10 @@ Browser/API client -> Express routes -> inventoryRepository -> Mongoose -> Mongo
 Product fields include SKU, name, stock, leadTimeDays, safetyStock and archivedAt.
 SaleRecord model: product reference, quantity, date.
 
-The forecast reads active products and their recent sales. Admin JWT middleware
-protects product and sale writes. A sale uses one MongoDB session for the
+The forecast reads active products and their recent sales. JWT middleware
+checks the token and looks up the account on every inventory request. Product
+and sale writes also require admin privileges. Login uses a bounded in-memory
+limit of five attempts per IP per rolling 15 minutes. A sale uses one MongoDB session for the
 conditional stock decrement and sale insert. Manual adjustments match the
 last known stock count. Archival timestamps the product and keeps sale references
 intact. A null archive filter also matches products created before v0.5.

@@ -7,10 +7,10 @@ The Express API reads and writes MongoDB through Mongoose. The original Phase 1 
 1. Use a MongoDB replica set or Atlas cluster for sales. A standalone server cannot run transactions.
 2. If you have no private `.env` yet, run `cp .env.example .env` in the project root.
 3. Replace `MONGODB_URI` in `.env` with the actual local/Atlas connection string.
-4. Run `npm ci` and follow [admin setup](auth-and-crud.md) for protected writes.
+4. Run `npm ci` and follow [admin setup](auth-and-crud.md) for inventory access.
 5. Run `npm run db:seed` to add synthetic sample records (idempotent).
 6. Run `npm run api:dev` to start the database-backed API.
-7. Test `http://localhost:4000/api/v1/products` and `http://localhost:4000/api/inventory/forecast`.
+7. Check `http://localhost:4000/api/v1/health`, then use the [login token](api.md#access-and-login-limits) to test products and forecasts.
 
 For Atlas, create a database user and enable network access for your development IP. Use the connection string from Connect > Drivers. Never share your database credentials or the full URI, and never commit `.env`.
 

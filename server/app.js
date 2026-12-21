@@ -1,7 +1,8 @@
 import express from 'express';
 import { calculateForecast, dayKey, daysAgo, FORECAST_DAYS } from '../phase-1/js/forecast.js';
 import { loadProducts, loadSales, recordSale } from './inventoryRepository.js';
-import { authenticateUser, findAuthUser, createToken, hasSafeSecret, requireAdmin } from './auth.js';
+import { authenticateUser, findAuthUser, createToken, hasSafeSecret, requireUser, requireAdmin } from './auth.js';
+import { createLoginLimiter } from './loginLimiter.js';
 import { createProductRoutes } from './productRoutes.js';
 import { createSaleRoutes } from './saleRoutes.js';
 import { productStore as defaultProductStore } from './productStore.js';
@@ -17,13 +18,13 @@ export function createApp({
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '20kb' }));
+  const parseJson = express.json({ limit: '20kb' });
 
   app.get('/api/v1/health', (req, res) => {
     res.json({ status: 'ok', service: 'commerceiq-api' });
   });
 
-  app.post('/api/v1/auth/login', async (req, res) => {
+  app.post('/api/v1/auth/login', createLoginLimiter(), parseJson, async (req, res) => {
     if (!hasSafeSecret(jwtSecret)) {
       return res.status(503).json({ error: 'Authentication is not configured.' });
     }
@@ -40,6 +41,9 @@ export function createApp({
     return res.json({ accessToken: createToken(user, jwtSecret), tokenType: 'Bearer', expiresIn: 3600 });
   });
 
+  const forecasts = ['/api/inventory/forecast', '/api/v1/inventory/forecast'];
+  app.use(['/api/v1/products', '/api/v1/sales', ...forecasts], requireUser(jwtSecret, findUser), parseJson);
+
   app.get('/api/v1/products', async (req, res) => {
     const products = await readProducts();
     res.json({ items: products.map(p => ({
@@ -48,11 +52,10 @@ export function createApp({
     })) });
   });
 
-  const adminOnly = requireAdmin(jwtSecret, findUser);
-  app.use('/api/v1/products', createProductRoutes({ store: productStore, adminOnly }));
-  app.use('/api/v1/sales', createSaleRoutes({ saveSale, adminOnly }));
+  app.use('/api/v1/products', createProductRoutes({ store: productStore, adminOnly: requireAdmin }));
+  app.use('/api/v1/sales', createSaleRoutes({ saveSale, adminOnly: requireAdmin }));
 
-  app.get(['/api/inventory/forecast', '/api/v1/inventory/forecast'], async (req, res) => {
+  app.get(forecasts, async (req, res) => {
     const productId = req.query.productId;
     if (productId !== undefined && (typeof productId !== 'string' || !productId.trim())) {
       return res.status(400).json({ error: 'Provide a valid productId.' });
@@ -79,10 +82,15 @@ export function createApp({
 
   app.use((req, res) => res.status(404).json({ error: 'Route not found.' }));
   app.use((error, req, res, next) => {
-    console.error('API error:', error.message);
-    res.status(error.status === 400 ? 400 : 500).json({
-      error: error.status === 400 ? 'Invalid JSON request.' : 'Internal server error.'
-    });
+    if (error.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'Request body too large.' });
+    }
+    if (error.status === 400) {
+      return res.status(400).json({ error: 'Invalid JSON request.' });
+    }
+    // Parser and database errors can contain request data or credentials.
+    console.error('Unexpected API error.');
+    return res.status(500).json({ error: 'Internal server error.' });
   });
   return app;
 }

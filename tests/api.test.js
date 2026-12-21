@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createToken } from '../server/auth.js';
+import { request, withServer } from './http.js';
 import { createApp } from '../server/app.js';
 import { daysAgo } from '../phase-1/js/forecast.js';
 
@@ -16,18 +19,14 @@ const sales = [
   { product: products[2]._id, quantity: 8, date: new Date(daysAgo(1) + 'T00:00:00.000Z') },
   { product: products[2]._id, quantity: 6, date: new Date(daysAgo(4) + 'T00:00:00.000Z') }
 ];
+const admin = { id: '507f191e810c19729de86009', role: 'admin' };
+const auth = { jwtSecret: randomUUID(), findUser: async () => admin };
+const token = createToken(admin, auth.jwtSecret);
 const app = createApp({
+  ...auth,
   readProducts: async () => products,
   readSales: async ids => sales.filter(sale => ids.includes(sale.product))
 });
-
-async function withServer(app, run) {
-  const server = await new Promise(resolve => {
-    const s = app.listen(0, '127.0.0.1', () => resolve(s));
-  });
-  try { await run('http://127.0.0.1:' + server.address().port); }
-  finally { await new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve())); }
-}
 
 test('health responds', async () => withServer(app, async url => {
   const res = await fetch(url + '/api/v1/health');
@@ -36,7 +35,7 @@ test('health responds', async () => withServer(app, async url => {
 }));
 
 test('products endpoint lists saved product fields', async () => withServer(app, async url => {
-  const res = await fetch(url + '/api/v1/products');
+  const res = await request(url, '/api/v1/products', { token });
   assert.equal(res.status, 200);
   const json = await res.json();
   assert.equal(json.items.length, 3);
@@ -44,7 +43,7 @@ test('products endpoint lists saved product fields', async () => withServer(app,
 }));
 
 test('forecast keeps the 7-day average and reorder formula', async () => withServer(app, async url => {
-  const res = await fetch(url + '/api/inventory/forecast');
+  const res = await request(url, '/api/inventory/forecast', { token });
   assert.equal(res.status, 200);
   const json = await res.json();
   assert.equal(json.source, 'mongodb');
@@ -56,15 +55,15 @@ test('forecast keeps the 7-day average and reorder formula', async () => withSer
 }));
 
 test('filter by product ID', async () => withServer(app, async url => {
-  const res = await fetch(url + '/api/v1/inventory/forecast?productId=' + products[1]._id);
+  const res = await request(url, '/api/v1/inventory/forecast?productId=' + products[1]._id, { token });
   const json = await res.json();
   assert.equal(json.items.length, 1);
   assert.equal(json.items[0].name, 'Mechanical Keyboard');
 }));
 
 test('empty or unknown product ID is rejected', async () => withServer(app, async url => {
-  assert.equal((await fetch(url + '/api/inventory/forecast?productId=')).status, 400);
-  const res = await fetch(url + '/api/inventory/forecast?productId=missing');
+  assert.equal((await request(url, '/api/inventory/forecast?productId=', { token })).status, 400);
+  const res = await request(url, '/api/inventory/forecast?productId=missing', { token });
   assert.equal(res.status, 404);
   assert.deepEqual(await res.json(), { error: 'Product not found.' });
 }));
@@ -75,9 +74,9 @@ test('unknown route returns 404', async () => withServer(app, async url => {
 }));
 
 test('database errors give a safe response', async () => {
-  const broken = createApp({ readProducts: async () => { throw new Error('Simulated DB error'); } });
+  const broken = createApp({ ...auth, readProducts: async () => { throw new Error('Simulated DB error'); } });
   await withServer(broken, async url => {
-    const res = await fetch(url + '/api/inventory/forecast');
+    const res = await request(url, '/api/inventory/forecast', { token });
     assert.equal(res.status, 500);
     assert.deepEqual(await res.json(), { error: 'Internal server error.' });
   });

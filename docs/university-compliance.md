@@ -36,8 +36,18 @@ Other notice details: at least 75% attendance for final evaluation; regular GitH
 | React + Context | Planned | Future client/ |
 | Express forecast endpoint | Implemented and tested on a local replica set | server/app.js, tests/sales.mongo.js |
 | MongoDB Product & SaleRecord | Transactional sales tested on a local replica set | server/models/, server/inventoryRepository.js, tests/sales.mongo.js |
-| JWT auth | Implemented for admin writes | server/auth.js, tests/products.test.js, tests/sales.test.js |
+| JWT auth | Required for inventory reads and writes. Writes also check the current admin role. | server/auth.js, server/app.js, tests/auth.test.js, tests/sales.mongo.js |
 | Multer upload | Planned | Future upload endpoint |
+
+## v0.6 robustness evidence
+
+- [x] Public health and login routes. Both forecast URLs, products and sales require JWTs.
+- [x] Five login attempts per IP per rolling 15 minutes with HTTP 429 on excess attempts.
+      The bounded in-memory limiter applies to one server process (`server/loginLimiter.js`).
+- [x] Tests for missing, invalid and expired tokens, permission checks and safe error
+      messages (`tests/auth.test.js`).
+- [x] Login and account revocation tested against an isolated local MongoDB replica
+      set (`tests/sales.mongo.js`).
 
 ## Faculty confirmation required
 

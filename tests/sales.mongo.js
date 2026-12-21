@@ -1,6 +1,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../server/app.js';
 import { createToken } from '../server/auth.js';
@@ -41,6 +42,23 @@ function sell(base, productId, quantity, date = daysAgo(0)) {
   return request(base, '/api/v1/sales', { method: 'POST', token, body: { productId, quantity, date } });
 }
 
+test('a real login grants inventory access until the account is removed', async () => {
+  const email = 'temporary@example.test';
+  const password = randomUUID();
+  const user = await User.create({ email, passwordHash: await bcrypt.hash(password, 4) });
+  await withServer(app, async base => {
+    const login = await request(base, '/api/v1/auth/login', {
+      method: 'POST', body: { email, password }
+    });
+    assert.equal(login.status, 200);
+    const { accessToken } = await login.json();
+    const read = () => request(base, '/api/v1/products', { token: accessToken });
+    assert.equal((await read()).status, 200);
+    await user.deleteOne();
+    assert.equal((await read()).status, 403);
+  });
+});
+
 test('only one competing sale can buy the last units, and a stale edit cannot undo it', async () => {
   const id = await createProduct('LAST');
   await withServer(app, async base => {
@@ -64,7 +82,7 @@ test('forecast counts recent sales only and archiving preserves all references',
     assert.equal((await sell(base, id, 1, daysAgo(7))).status, 201);
     assert.equal((await sell(base, id, 4, daysAgo(6))).status, 201);
     const forecast = '/api/v1/inventory/forecast?productId=' + id;
-    const [item] = (await (await request(base, forecast)).json()).items;
+    const [item] = (await (await request(base, forecast, { token })).json()).items;
     assert.equal(item.stock, 2);
     assert.equal(item.unitsSold, 4);
     assert.equal(item.reorderPoint, 4);
@@ -72,8 +90,8 @@ test('forecast counts recent sales only and archiving preserves all references',
 
     const path = '/api/v1/products/' + id;
     assert.equal((await request(base, path, { method: 'DELETE', token })).status, 204);
-    assert.equal((await request(base, path)).status, 404);
-    assert.equal((await request(base, forecast)).status, 404);
+    assert.equal((await request(base, path, { token })).status, 404);
+    assert.equal((await request(base, forecast, { token })).status, 404);
     assert.equal((await sell(base, id, 1)).status, 404);
     assert.equal(await SaleRecord.countDocuments({ product: id }), 2);
     const product = await Product.findById(id);

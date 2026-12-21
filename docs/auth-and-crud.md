@@ -1,8 +1,8 @@
-# CommerceIQ v0.5 — Product management and admin login
+# CommerceIQ v0.6 — Product management and admin login
 
-Product creation, editing, archival and sales require
-an admin JWT. Public reads still reveal inventory details, so don't deploy this
-prototype with confidential store data. More security work is pending.
+Inventory reads require a valid JWT. Product changes and sales require
+admin access. Health and login are public. The [login limit](api.md#access-and-login-limits)
+allows five attempts per IP in any 15 minutes, then returns 429.
 
 ## First-time setup
 
@@ -24,14 +24,15 @@ chat, a screenshot or GitHub. `.gitignore` already excludes `.env`.
 
 | Method | Path | Authentication | Purpose |
 | --- | --- | --- | --- |
+| GET | `/api/v1/health` | None | Check API availability |
 | POST | `/api/v1/auth/login` | Email/password | Returns a 1-hour admin access token |
-| GET | `/api/v1/products` | None | List products |
-| GET | `/api/v1/products/:id` | None | Read a product |
+| GET | `/api/v1/products` | Bearer JWT | List products |
+| GET | `/api/v1/products/:id` | Bearer JWT | Read a product |
 | POST | `/api/v1/products` | Admin Bearer JWT | Add a product |
 | PATCH | `/api/v1/products/:id` | Admin Bearer JWT | Edit details or adjust stock with expectedStock |
 | DELETE | `/api/v1/products/:id` | Admin Bearer JWT | Archive a product |
 | POST | `/api/v1/sales` | Admin Bearer JWT | [Record a sale](api.md) |
-| GET | `/api/inventory/forecast` | None | Existing reorder forecasting |
+| GET | `/api/inventory/forecast` or `/api/v1/inventory/forecast` | Bearer JWT | Reorder forecast |
 
 First, log in with POST `/api/v1/auth/login` and JSON body:
 
@@ -39,7 +40,7 @@ First, log in with POST `/api/v1/auth/login` and JSON body:
 { "email": "your-admin-email@example.com", "password": "YOUR_PASSWORD" }
 ```
 
-In Postman, set **Authorization → Bearer Token** on write requests.
+In Postman, set **Authorization → Bearer Token** on all inventory requests.
 Paste `accessToken` from the login response into Postman's token field.
 Do not include the literal word `Bearer` twice.
 

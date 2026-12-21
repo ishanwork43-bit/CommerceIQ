@@ -70,7 +70,7 @@ test('a dated sale updates the seven-day forecast and remaining stock', async ()
     assert.equal(res.status, 201);
     assert.deepEqual(await res.json(), { sale: { id: 'sale1', ...valid }, remainingStock: 3 });
     assert.equal(records[0].date.toISOString(), valid.date + 'T00:00:00.000Z');
-    const forecast = await request(base, '/api/v1/inventory/forecast');
+    const forecast = await request(base, '/api/v1/inventory/forecast', { token });
     const [item] = (await forecast.json()).items;
     assert.equal(item.stock, 3);
     assert.equal(item.unitsSold, 7);

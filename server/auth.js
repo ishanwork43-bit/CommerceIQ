@@ -19,7 +19,7 @@ export async function authenticateUser(email, password) {
 }
 
 export async function findAuthUser(id) {
-  return User.findById(id).lean();
+  return User.findById(id).select('role').lean();
 }
 
 export function createToken(user, secret) {
@@ -30,7 +30,7 @@ export function createToken(user, secret) {
   });
 }
 
-export function requireAdmin(secret, findUser = findAuthUser) {
+export function requireUser(secret, findUser = findAuthUser) {
   return async (req, res, next) => {
     if (!hasSafeSecret(secret)) {
       return res.status(503).json({ error: 'Authentication is not configured.' });
@@ -46,19 +46,24 @@ export function requireAdmin(secret, findUser = findAuthUser) {
       return res.status(401).json({ error: 'Invalid or expired token.' });
     }
 
-    if (claims.role !== 'admin' || typeof claims.sub !== 'string') {
-      return res.status(403).json({ error: 'Admin access required.' });
+    if (typeof claims.sub !== 'string' || !/^[a-f0-9]{24}$/i.test(claims.sub) ||
+        typeof claims.exp !== 'number' || typeof claims.role !== 'string' || !claims.role) {
+      return res.status(401).json({ error: 'Invalid or expired token.' });
     }
 
-    try {
-      // Checking the user on each request also revokes tokens for deleted accounts.
-      const user = await findUser(claims.sub);
-      if (!user || user.role !== 'admin') {
-        return res.status(403).json({ error: 'Admin access required.' });
-      }
-      next();
-    } catch (error) {
-      next(error);
-    }
+    // Recheck the account so deleted users and old role grants cannot authorize writes.
+    const user = await findUser(claims.sub);
+    if (!user) return res.status(403).json({ error: 'Access denied.' });
+
+    req.user = user;
+    req.tokenRole = claims.role;
+    next();
   };
+}
+
+export function requireAdmin(req, res, next) {
+  if (req.tokenRole !== 'admin' || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin access required.' });
+  }
+  next();
 }
