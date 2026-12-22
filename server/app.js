@@ -44,14 +44,6 @@ export function createApp({
   const forecasts = ['/api/inventory/forecast', '/api/v1/inventory/forecast'];
   app.use(['/api/v1/products', '/api/v1/sales', ...forecasts], requireUser(jwtSecret, findUser), parseJson);
 
-  app.get('/api/v1/products', async (req, res) => {
-    const products = await readProducts();
-    res.json({ items: products.map(p => ({
-      id: String(p._id), sku: p.sku, name: p.name, stock: p.stock,
-      leadTimeDays: p.leadTimeDays, safetyStock: p.safetyStock
-    })) });
-  });
-
   app.use('/api/v1/products', createProductRoutes({ store: productStore, adminOnly: requireAdmin }));
   app.use('/api/v1/sales', createSaleRoutes({ saveSale, adminOnly: requireAdmin }));
 

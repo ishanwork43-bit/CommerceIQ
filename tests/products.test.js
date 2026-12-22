@@ -13,7 +13,12 @@ function createFixture() {
     leadTimeDays: 4, safetyStock: 3
   }]]);
   const active = id => records.get(id)?.archivedAt ? null : records.get(id);
+  const readProducts = async () => [...records.values()].filter(p => !p.archivedAt);
   const store = {
+    list: async () => {
+      const products = await readProducts();
+      return { products, totalRecords: products.length };
+    },
     findOne: async id => active(id),
     create: async data => {
       if ([...records.values()].some(p => p.sku === data.sku)) {
@@ -40,7 +45,7 @@ function createFixture() {
     }
   };
   const app = createApp({
-    readProducts: async () => [...records.values()].filter(p => !p.archivedAt),
+    readProducts,
     readSales: async () => [],
     productStore: store,
     loginUser: async (email, password) =>

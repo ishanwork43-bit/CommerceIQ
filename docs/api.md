@@ -1,4 +1,4 @@
-# CommerceIQ v0.6 API
+# CommerceIQ v0.7 API
 
 Run `npm ci`, follow [database setup](database-setup.md) and [admin setup](auth-and-crud.md),
 then start the API with `npm run api:dev`. The default base URL is `http://localhost:4000`.
@@ -33,6 +33,60 @@ behind a shared network or reverse proxy can share a limit.
 | 429 | Login limit reached or limiter at capacity |
 | 500 | Unexpected server error. Responses omit internal details. |
 | 503 | Authentication is not configured |
+
+## GET /api/v1/products
+
+Send a bearer token. The listing returns active products only. All query
+parameters are optional and can be combined.
+
+| Parameter | Default | Accepted values |
+| --- | --- | --- |
+| `page` | `1` | Positive whole number, starting at 1 |
+| `limit` | `10` | Whole number from 1 to 100 |
+| `search` | No search | 1–60 characters. Matches part of the name or SKU, ignoring case. |
+| `status` | All active products | `out-of-stock`, `low-stock` or `in-stock` |
+| `sort` | `name` | `name` or `stock` |
+| `order` | `asc` | `asc` or `desc` |
+
+Out of stock means zero units. Low stock means a positive count at or below
+that product's safety stock. In stock means above safety stock. These filters
+use current counts. The forecast separately considers demand and lead time.
+
+For example, this request finds low-stock products with “usb” in the name or
+SKU and returns the second page, highest stock first.
+
+```http
+GET /api/v1/products?search=usb&status=low-stock&sort=stock&order=desc&page=2&limit=2
+Authorization: Bearer <accessToken>
+```
+
+Example response with three matching products
+
+```json
+{
+  "items": [
+    {
+      "id": "507f191e810c19729de86001",
+      "sku": "CB-03",
+      "name": "USB Hub",
+      "stock": 2,
+      "leadTimeDays": 1,
+      "safetyStock": 3
+    }
+  ],
+  "pagination": { "currentPage": 2, "limit": 2, "totalRecords": 3, "totalPages": 2 }
+}
+```
+
+MongoDB filters and sorts before selecting the page. Equal values use ascending
+product ID as a tie-breaker. Totals count all active matches across pages.
+A page past the last returns HTTP 200 with an empty `items` array. No matches
+means zero pages. Forecasts still use every active product unless a product ID is supplied.
+
+Use decimal integers without signs or leading zeros. The product of `page` and
+`limit` must be a safe integer. Unknown, repeated or invalid parameters return
+400. Search ignores surrounding spaces and treats punctuation literally.
+URL-encode special characters such as `+` (`%2B`).
 
 ## POST /api/v1/sales
 
@@ -110,5 +164,5 @@ example and request the forecast again.
 - `npm test` runs offline tests with injected data and Mongoose validation.
 - `npm run test:mongo` uses a running local replica set on `127.0.0.1:27017`.
   It creates and drops a uniquely named test database, ignoring `.env`.
-  It checks login, account removal, concurrent purchases, stale edits, forecast dates,
-  archival and rollback. The rollback test deliberately triggers a database failure and logs a generic error.
+  It checks login, account removal, product queries and pagination, concurrent
+  purchases, stale edits, forecast dates, archival and rollback. The rollback test deliberately triggers a database failure and logs a generic error.

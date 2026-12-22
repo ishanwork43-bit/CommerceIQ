@@ -49,6 +49,17 @@ Other notice details: at least 75% attendance for final evaluation; regular GitH
 - [x] Login and account revocation tested against an isolated local MongoDB replica
       set (`tests/sales.mongo.js`).
 
+## v0.7 product listing evidence
+
+This extension demonstrates API validation, MongoDB queries and testing.
+
+- [x] JWT-protected product listing with validated pagination, name or SKU search,
+      inventory status and sorting (`server/productRoutes.js`, `tests/api.test.js`).
+- [x] MongoDB `skip()` and `limit()` with matching record counts and stable ordering
+      (`server/productStore.js`).
+- [x] Combined queries, archived products, empty pages and unpaginated forecasts
+      checked on a local replica set (`tests/sales.mongo.js`).
+
 ## Faculty confirmation required
 
 - Approval for CommerceIQ as an extended implementation of Project #25.

@@ -4,7 +4,7 @@
 
 University-first Backend Engineering project based on **Project #25 — Inventory Reorder Point & Demand Forecasting Tool** from the supplied project ideas.
 
-> **v0.6 — Inventory access and login limits.** Inventory requests require a JWT. Login allows five attempts per IP in 15 minutes. Admins can record sales, adjust stock and archive products. MongoDB transactions keep stock and sales history in sync. Phase 1 still runs independently in the browser.
+> **v0.7 — Product search and pagination.** Search by name or SKU, filter by stock status and sort by name or stock. Inventory requests require a JWT. MongoDB transactions keep stock and sales history in sync.
 
 ## What problem does it solve?
 
@@ -44,7 +44,7 @@ npm run api:dev
 Check `http://localhost:4000/api/v1/health`, then [log in](docs/auth-and-crud.md)
 and use the bearer token to read products and forecasts. Phase 1 remains separate and uses LocalStorage.
 
-See the [API guide](docs/api.md) for sale requests and stock adjustments.
+See the [API guide](docs/api.md) for product queries, sale requests and stock adjustments.
 `npm test` runs offline. `npm run test:mongo` checks transactions on a local replica set.
 
 ## What works today

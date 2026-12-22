@@ -131,3 +131,67 @@ test('a failed sale insert rolls back the deduction', async () => {
     assert.equal(await SaleRecord.countDocuments({ product: id }), 0);
   });
 });
+
+async function listProducts(base, query) {
+  const res = await request(base, '/api/v1/products?' + query, { token });
+  assert.equal(res.status, 200);
+  return res.json();
+}
+
+test('MongoDB pages matching products while forecasts still include every active product', async () => {
+  const batch = Array.from({ length: 12 }, (_, index) => {
+    const number = String(12 - index).padStart(2, '0');
+    return { sku: 'SET-' + number, name: 'Batch ' + number, stock: 8, leadTimeDays: 1, safetyStock: 2 };
+  });
+  await Product.insertMany(batch);
+  await withServer(app, async base => {
+    const first = await listProducts(base, 'search=batch');
+    assert.deepEqual(first.pagination, { currentPage: 1, limit: 10, totalRecords: 12, totalPages: 2 });
+    assert.equal(first.items.length, 10);
+    assert.equal(first.items[0].name, 'Batch 01');
+    const second = await listProducts(base, 'search=batch&page=2');
+    assert.deepEqual(second.items.map(p => p.name), ['Batch 11', 'Batch 12']);
+    const beyond = await listProducts(base, 'search=batch&page=3');
+    assert.deepEqual(beyond.items, []);
+    assert.deepEqual(beyond.pagination, { currentPage: 3, limit: 10, totalRecords: 12, totalPages: 2 });
+
+    const forecast = await request(base, '/api/v1/inventory/forecast', { token });
+    const { items } = await forecast.json();
+    assert.equal(items.filter(p => p.name.startsWith('Batch ')).length, 12);
+  });
+});
+
+test('search, inventory status and stable sorting apply before pagination and counting', async () => {
+  const records = [
+    { sku: 'CB-01', name: 'USB+ Cable', stock: 2 },
+    { sku: 'USB-02', name: 'Adapter', stock: 3 },
+    { sku: 'CB-03', name: 'USB Hub', stock: 2 },
+    { sku: 'CB-04', name: 'USB Charger', stock: 0 },
+    { sku: 'CB-05', name: 'USB Stand', stock: 2, safetyStock: 1 },
+    { sku: 'CB-06', name: 'USB Case', stock: 1, archivedAt: new Date() },
+    { sku: 'CB-07', name: 'Mouse', stock: 1 }
+  ];
+  await Product.insertMany(records.map(p => ({ leadTimeDays: 1, safetyStock: 3, ...p })));
+  await withServer(app, async base => {
+    const query = 'search=usb&status=low-stock&sort=stock&order=desc&limit=2';
+    const first = await listProducts(base, query);
+    const second = await listProducts(base, query + '&page=2');
+    assert.deepEqual(first.pagination, { currentPage: 1, limit: 2, totalRecords: 3, totalPages: 2 });
+    assert.deepEqual(first.items.map(p => p.sku), ['USB-02', 'CB-01']);
+    assert.deepEqual(second.items.map(p => p.sku), ['CB-03']);
+
+    for (const [filter, expected] of [
+      ['search=usb&sort=stock&order=asc&limit=1', ['CB-04']],
+      ['search=usb&status=out-of-stock', ['CB-04']],
+      ['search=usb&status=in-stock', ['CB-05']],
+      ['search=USB%2B', ['CB-01']],
+      ['search=usb&order=desc&limit=2', ['CB-01', 'CB-05']]
+    ]) {
+      const page = await listProducts(base, filter);
+      assert.deepEqual(page.items.map(p => p.sku), expected, filter);
+    }
+    const empty = await listProducts(base, 'search=.*');
+    assert.deepEqual(empty.items, []);
+    assert.deepEqual(empty.pagination, { currentPage: 1, limit: 10, totalRecords: 0, totalPages: 0 });
+  });
+});

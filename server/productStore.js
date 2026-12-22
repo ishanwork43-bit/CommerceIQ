@@ -5,6 +5,33 @@ function activeProduct(id) {
 }
 
 export const productStore = {
+  async list({ page, limit, search, status, sort, order }) {
+    const filter = { archivedAt: null };
+    if (search) {
+      // Match the user's text literally, including punctuation like + and (.
+      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = new RegExp(escaped, 'i');
+      filter.$or = [{ name: pattern }, { sku: pattern }];
+    }
+    if (status === 'out-of-stock') {
+      filter.stock = 0;
+    } else if (status === 'low-stock') {
+      filter.stock = { $gt: 0 };
+      filter.$expr = { $lte: ['$stock', '$safetyStock'] };
+    } else if (status === 'in-stock') {
+      filter.$expr = { $gt: ['$stock', '$safetyStock'] };
+    }
+
+    // The unique ID keeps equal names or stock counts in a stable page order.
+    const products = await Product.find(filter)
+      .sort({ [sort]: order === 'asc' ? 1 : -1, _id: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean();
+    const totalRecords = await Product.countDocuments(filter);
+    return { products, totalRecords };
+  },
+
   findOne: id => Product.findOne(activeProduct(id)).lean(),
   create: data => Product.create(data),
   update(id, changes, expectedStock) {

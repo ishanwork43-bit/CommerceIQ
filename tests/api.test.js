@@ -24,6 +24,7 @@ const auth = { jwtSecret: randomUUID(), findUser: async () => admin };
 const token = createToken(admin, auth.jwtSecret);
 const app = createApp({
   ...auth,
+  productStore: { list: async () => ({ products, totalRecords: products.length }) },
   readProducts: async () => products,
   readSales: async ids => sales.filter(sale => ids.includes(sale.product))
 });
@@ -38,9 +39,46 @@ test('products endpoint lists saved product fields', async () => withServer(app,
   const res = await request(url, '/api/v1/products', { token });
   assert.equal(res.status, 200);
   const json = await res.json();
+  assert.deepEqual(json.pagination, { currentPage: 1, limit: 10, totalRecords: 3, totalPages: 1 });
   assert.equal(json.items.length, 3);
   assert.equal(json.items[0].sku, 'MOU-001');
 }));
+
+test('the listing passes validated query values to the store and reports filtered totals', async () => {
+  const productStore = {
+    async list(options) {
+      assert.deepEqual(options, {
+        page: 2, limit: 100, search: 'Mouse', status: 'low-stock', sort: 'stock', order: 'desc'
+      });
+      return { products: [products[0]], totalRecords: 101 };
+    }
+  };
+  await withServer(createApp({ ...auth, productStore }), async base => {
+    const query = '?page=2&limit=100&search=%20Mouse%20&status=low-stock&sort=stock&order=desc';
+    const res = await request(base, '/api/v1/products' + query, { token });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.deepEqual(json.pagination, { currentPage: 2, limit: 100, totalRecords: 101, totalPages: 2 });
+    assert.equal(json.items[0].id, products[0]._id);
+  });
+});
+
+test('invalid product queries return 400 after authentication and before database access', async () => {
+  const guarded = createApp({ ...auth, productStore: { list: assert.fail } });
+  await withServer(guarded, async base => {
+    assert.equal((await request(base, '/api/v1/products?limit=101')).status, 401);
+    for (const query of [
+      'page=0', 'page=-1', 'page=1.5', 'page=1e2', 'page=9007199254740991&limit=2',
+      'limit=', 'limit=0', 'limit=101', 'limit=3x', 'limit=1&limit=2', 'page=1&page=2',
+      'status=unknown', 'sort=archivedAt', 'order=up', 'search=%20', 'search=%00',
+      'search=' + 'a'.repeat(61), 'search=a&search=b', 'search[$ne]=x', 'archivedAt=1'
+    ]) {
+      const res = await request(base, '/api/v1/products?' + query, { token });
+      assert.equal(res.status, 400, query);
+      assert.equal(typeof (await res.json()).error, 'string');
+    }
+  });
+});
 
 test('forecast keeps the 7-day average and reorder formula', async () => withServer(app, async url => {
   const res = await request(url, '/api/inventory/forecast', { token });

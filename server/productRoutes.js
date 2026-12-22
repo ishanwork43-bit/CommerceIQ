@@ -12,6 +12,33 @@ function present(product) {
   };
 }
 
+function parseListQuery(query) {
+  const allowed = ['page', 'limit', 'search', 'status', 'sort', 'order'];
+  for (const [key, value] of Object.entries(query)) {
+    if (!allowed.includes(key) || typeof value !== 'string') {
+      return { error: 'Unknown or repeated product query parameter.' };
+    }
+  }
+
+  const { page = '1', limit = '10', search, status, sort = 'name', order = 'asc' } = query;
+  if (!/^[1-9]\d*$/.test(limit) || Number(limit) > 100) {
+    return { error: 'Limit must be a whole number from 1 to 100.' };
+  }
+  if (!/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page) * Number(limit))) {
+    return { error: 'Page must be a positive whole number within the supported range.' };
+  }
+  if (search !== undefined && (!search.trim() || search.length > 60 || search.includes('\0'))) {
+    return { error: 'Search must contain 1 to 60 characters of text.' };
+  }
+  if (status !== undefined && !['in-stock', 'low-stock', 'out-of-stock'].includes(status)) {
+    return { error: 'Status must be in-stock, low-stock or out-of-stock.' };
+  }
+  if (!['name', 'stock'].includes(sort) || !['asc', 'desc'].includes(order)) {
+    return { error: 'Sort by name or stock in asc or desc order.' };
+  }
+  return { data: { page: Number(page), limit: Number(limit), search: search?.trim(), status, sort, order } };
+}
+
 function validateInput(body, partial = false) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { error: 'Provide a product object.' };
@@ -61,6 +88,18 @@ function sendDatabaseError(error, res, next) {
 
 export function createProductRoutes({ store = defaultStore, adminOnly }) {
   const router = Router();
+
+  router.get('/', async (req, res) => {
+    const { data, error } = parseListQuery(req.query);
+    if (error) return res.status(400).json({ error });
+
+    const { products, totalRecords } = await store.list(data);
+    const { page, limit } = data;
+    return res.json({
+      items: products.map(present),
+      pagination: { currentPage: page, limit, totalRecords, totalPages: Math.ceil(totalRecords / limit) }
+    });
+  });
 
   router.get('/:id', async (req, res) => {
     if (!productIdPattern.test(req.params.id)) return res.status(400).json({ error: 'Invalid product ID.' });

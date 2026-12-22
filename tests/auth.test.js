@@ -12,6 +12,7 @@ const admin = { id: '507f191e810c19729de86009', role: 'admin' };
 const token = createToken(admin, jwtSecret);
 const login = '/api/v1/auth/login';
 const products = '/api/v1/products';
+const productStore = { list: async () => ({ products: [], totalRecords: 0 }) };
 const product = products + '/507f191e810c19729de86001';
 const writes = [
   ['POST', products], ['PATCH', product], ['DELETE', product], ['POST', '/api/v1/sales']
@@ -20,7 +21,7 @@ const writes = [
 test('the sixth login is blocked before checking credentials, even with a forwarded IP', async () => {
   let checks = 0;
   const app = createApp({
-    jwtSecret, findUser: async () => admin, readProducts: async () => [],
+    jwtSecret, findUser: async () => admin, productStore,
     loginUser: async () => {
       checks++;
       return checks === 1 ? admin : null;
@@ -100,7 +101,7 @@ test('writes require admin rights in both the token and the current account', as
   const reader = { ...admin, role: 'reader' };
   const readerToken = createToken(reader, jwtSecret);
   let currentUser = reader;
-  const app = createApp({ jwtSecret, findUser: async () => currentUser, readProducts: async () => [] });
+  const app = createApp({ jwtSecret, findUser: async () => currentUser, productStore });
   await withServer(app, async base => {
     assert.equal((await request(base, products, { token: readerToken })).status, 200);
     for (const [user, value] of [[reader, token], [admin, readerToken], [reader, readerToken]]) {
