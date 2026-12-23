@@ -1,4 +1,5 @@
 import React from 'react';
+import { ProductPhoto } from './ProductPhoto.jsx';
 import { Icon } from './Icon.jsx';
 import { useInventory } from './InventoryContext.jsx';
 
@@ -68,7 +69,7 @@ export function Forecast({ alertsOnly }) {
         <th>Reorder point</th><th>Recommendation</th><th aria-label="Actions" />
       </tr></thead>
       <tbody>{rows.map(item => <tr key={item.productId}>
-        <td><strong>{item.name}</strong></td>
+        <td><div className="product-name"><ProductPhoto product={item} /><strong>{item.name}</strong></div></td>
         <td data-label="In stock">{item.stock}</td>
         <td data-label="Sold · 7 days">{item.unitsSold}</td>
         <td data-label="Avg. daily demand">{item.averageDailyDemand.toFixed(2)}</td>

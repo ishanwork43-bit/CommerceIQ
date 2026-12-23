@@ -14,7 +14,7 @@ Browser/API client -> Express routes -> inventoryRepository -> Mongoose -> Mongo
                              |
                              +-> forecast.js (same 7-day calculation)
 
-Product fields include SKU, name, stock, leadTimeDays, safetyStock and archivedAt.
+Product fields include SKU, name, stock, leadTimeDays, safetyStock, archivedAt and imageName.
 SaleRecord model: product reference, quantity, date.
 
 The forecast reads active products and their recent sales. JWT middleware
@@ -46,10 +46,22 @@ helper attaches the JWT on protected requests. A 401 or 403 ends the session.
 - The client imports the existing pure date and stock helpers. Phase 1 still
   uses its own LocalStorage and needs no API session.
 
+## Product image storage
+
+Admin middleware runs before Multer buffers a single file. Sharp validates and
+converts the image. Express writes it to a private uploads directory with a
+product ID and random UUID in its filename. MongoDB atomically swaps the image
+reference and returns the previous document, so each upload can clean up the
+file it replaced. The filesystem and MongoDB have separate failure modes.
+See [image API](api.md#product-images) for recovery details.
+
+React fetches each image with the session JWT. It creates a temporary browser
+URL for the picture and revokes it when the picture changes or leaves the page.
+The uploads directory is outside the Vite file allowlist.
+
 ## Next development milestones
 
 - Owner/staff permissions.
-- Multer product image upload.
 - Optional analytics and recommendations after the official core.
 
 Keep database credentials and signing secrets out of the client and Git.

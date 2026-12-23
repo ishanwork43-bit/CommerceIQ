@@ -14,6 +14,7 @@ export function createApp({
   loginUser = authenticateUser,
   findUser = findAuthUser,
   productStore = defaultProductStore,
+  imageDirectory,
   jwtSecret = process.env.JWT_SECRET
 } = {}) {
   const app = express();
@@ -44,7 +45,7 @@ export function createApp({
   const forecasts = ['/api/inventory/forecast', '/api/v1/inventory/forecast'];
   app.use(['/api/v1/products', '/api/v1/sales', ...forecasts], requireUser(jwtSecret, findUser), parseJson);
 
-  app.use('/api/v1/products', createProductRoutes({ store: productStore, adminOnly: requireAdmin }));
+  app.use('/api/v1/products', createProductRoutes({ store: productStore, adminOnly: requireAdmin, imageDirectory }));
   app.use('/api/v1/sales', createSaleRoutes({ saveSale, adminOnly: requireAdmin }));
 
   app.get(forecasts, async (req, res) => {
@@ -66,7 +67,7 @@ export function createApp({
       date: r.date instanceof Date ? r.date.toISOString().slice(0, 10) : r.date
     }));
     const items = selected.map(p => ({
-      productId: String(p._id), name: p.name, stock: p.stock,
+      productId: String(p._id), name: p.name, stock: p.stock, hasImage: Boolean(p.imageName),
       ...calculateForecast({ ...p, id: String(p._id) }, sales, today)
     }));
     res.json({ source: 'mongodb', forecastDays: FORECAST_DAYS, items });

@@ -2,6 +2,9 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import sharp from 'sharp';
+import { readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../server/app.js';
 import { createToken } from '../server/auth.js';
@@ -13,7 +16,8 @@ import { request, withServer } from './http.js';
 
 const dbName = 'commerceiq_test_' + randomUUID();
 const jwtSecret = randomUUID();
-const app = createApp({ jwtSecret });
+const imageDirectory = join(process.cwd(), 'uploads', dbName);
+const app = createApp({ jwtSecret, imageDirectory });
 let token;
 
 before(async () => {
@@ -30,6 +34,7 @@ after(async () => {
     if (mongoose.connection.db?.databaseName === dbName) await mongoose.connection.dropDatabase();
   } finally {
     await mongoose.disconnect();
+    await rm(imageDirectory, { recursive: true, force: true });
   }
 });
 
@@ -193,5 +198,34 @@ test('search, inventory status and stable sorting apply before pagination and co
     const empty = await listProducts(base, 'search=.*');
     assert.deepEqual(empty.items, []);
     assert.deepEqual(empty.pagination, { currentPage: 1, limit: 10, totalRecords: 0, totalPages: 0 });
+  });
+});
+
+test('concurrent replacements leave one referenced file and archiving removes it', async () => {
+  const id = await createProduct('PHOTO');
+  const productPath = '/api/v1/products/' + id;
+  await withServer(app, async base => {
+    async function upload(background) {
+      const bytes = await sharp({ create: { width: 10, height: 10, channels: 3, background } }).png().toBuffer();
+      const body = new FormData();
+      body.append('image', new Blob([bytes], { type: 'image/png' }), 'test.png');
+      return fetch(base + productPath + '/image', {
+        method: 'PUT', headers: { authorization: 'Bearer ' + token }, body
+      });
+    }
+    const results = await Promise.all([upload('red'), upload('blue')]);
+    assert.deepEqual(results.map(res => res.status), [204, 204]);
+    const product = await Product.findById(id);
+    assert.deepEqual(await readdir(imageDirectory), [product.imageName]);
+    const detail = await request(base, productPath, { token });
+    const { product: visible } = await detail.json();
+    assert.equal(visible.hasImage, true);
+    assert.equal(visible.imageName, undefined);
+    assert.equal((await request(base, productPath + '/image', { token })).status, 200);
+    assert.equal((await request(base, productPath, { method: 'DELETE', token })).status, 204);
+    assert.equal((await Product.findById(id)).imageName, null);
+    assert.equal((await request(base, productPath + '/image', { token })).status, 404);
+    assert.equal((await upload('green')).status, 404);
+    assert.deepEqual(await readdir(imageDirectory), []);
   });
 });

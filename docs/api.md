@@ -1,4 +1,4 @@
-# CommerceIQ v0.8 API
+# CommerceIQ v0.9 API
 
 Run `npm ci`, follow [database setup](database-setup.md) and [admin setup](auth-and-crud.md),
 then start the API with `npm run api:dev`. The default base URL is `http://localhost:4000`.
@@ -27,7 +27,7 @@ behind a shared network or reverse proxy can share a limit.
 
 | HTTP | Meaning |
 | --- | --- |
-| 400 / 413 | Malformed JSON or invalid input / body exceeds 20 KB |
+| 400 / 413 | Malformed JSON or invalid input / JSON body exceeds 20 KB |
 | 401 | Incorrect credentials or a missing, invalid or expired token |
 | 403 | Account no longer exists or lacks the required permission |
 | 429 | Login limit reached or limiter at capacity |
@@ -71,7 +71,8 @@ Example response with three matching products
       "name": "USB Hub",
       "stock": 2,
       "leadTimeDays": 1,
-      "safetyStock": 3
+      "safetyStock": 3,
+      "hasImage": false
     }
   ],
   "pagination": { "currentPage": 2, "limit": 2, "totalRecords": 3, "totalPages": 2 }
@@ -87,6 +88,52 @@ Use decimal integers without signs or leading zeros. The product of `page` and
 `limit` must be a safe integer. Unknown, repeated or invalid parameters return
 400. Search ignores surrounding spaces and treats punctuation literally.
 URL-encode special characters such as `+` (`%2B`).
+
+## Product images
+
+Use the active product ID from the product listing. Product details, list items
+and forecast rows include `hasImage`. The image filename stays private.
+
+| Route | Access | Success |
+| --- | --- | --- |
+| `PUT /api/v1/products/:id/image` | Admin | 204, upload or replace |
+| `GET /api/v1/products/:id/image` | Bearer JWT | 200, WebP bytes with private, no-store caching |
+| `DELETE /api/v1/products/:id/image` | Admin | 204, clear the reference and remove the photo |
+
+In Postman, set **Authorization → Bearer Token**. For PUT choose **Body →
+form-data**, add a single field named `image` of type **File**, then choose
+a file. Let Postman or the browser set the multipart boundary. Example using
+local shell variables for the product ID and access token
+
+```sh
+curl -X PUT "http://localhost:4000/api/v1/products/$PRODUCT_ID/image" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" -F "image=@product.jpg"
+```
+
+Multer accepts one file up to 2,097,152 bytes. Sharp checks the format, dimensions
+and decoded pixels. The MIME type must match the JPEG, PNG or WebP content.
+Use a single still image up to 6,000 pixels per side and 24 million pixels total.
+The server applies orientation, strips metadata and saves a WebP up to 1,200 pixels
+per side. The filename supplied by the client is ignored.
+
+| HTTP | Reason |
+| --- | --- |
+| 400 | Invalid product ID, missing file, wrong field, extra parts or malformed multipart body |
+| 401 / 403 | Missing or invalid token / insufficient access |
+| 404 | Missing or archived product, or no image on a GET |
+| 413 | File exceeds 2 MB |
+| 415 | Unsupported, mismatched, corrupt or over-dimensioned image |
+| 500 | Storage or database failure |
+
+React saves product details and the image in separate requests. If the first
+succeeds and the photo fails, reopen Edit to retry the photo without creating
+a duplicate product. Rejected files leave the current image unchanged.
+
+The API writes a new file before switching the MongoDB reference. Replacement,
+removal and archival clean up the previous file. Failed database writes trigger
+a reference check before cleanup. An interrupted process, unreachable database
+or failed filesystem cleanup can leave an unused file. With writes stopped,
+compare files with MongoDB references before removing any confirmed orphans.
 
 ## POST /api/v1/sales
 

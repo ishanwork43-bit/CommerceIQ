@@ -38,7 +38,7 @@ Other notice details: at least 75% attendance for final evaluation; regular GitH
 | Express forecast endpoint | Implemented and tested on a local replica set | server/app.js, tests/sales.mongo.js |
 | MongoDB Product & SaleRecord | Transactional sales tested on a local replica set | server/models/, server/inventoryRepository.js, tests/sales.mongo.js |
 | JWT auth | Required for inventory reads and writes. Writes also check the current admin role. | server/auth.js, server/app.js, tests/auth.test.js, tests/sales.mongo.js |
-| Multer upload | Planned | Future upload endpoint |
+| Multer upload | Implemented with Sharp validation and admin access | server/productImages.js, client/src/ProductPhoto.jsx, tests/images.test.js |
 
 ## v0.6 robustness evidence
 
@@ -72,6 +72,16 @@ This extension demonstrates API validation, MongoDB queries and testing.
 
 For a viva demo, record a sale dated today and compare stock, units sold and
 the reorder point. Restock above that point and check the shared alert count.
+
+## v0.9 product image evidence
+
+- [x] Authenticated reads, admin uploads, replacement and removal. Multer
+      limits the file size and Sharp validates the pixels and removes metadata.
+- [x] Desktop and mobile previews, thumbnails and fallback icons verified
+      in Chromium with an isolated local database.
+- [x] Automated checks cover malformed uploads, file and pixel limits, access
+      control, failed updates and concurrent replacement. Archival cleanup
+      runs against a local MongoDB replica set in `tests/sales.mongo.js`.
 
 ## Faculty confirmation required
 

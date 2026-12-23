@@ -41,5 +41,11 @@ export const productStore = {
       returnDocument: 'after', runValidators: true
     });
   },
-  archive: id => Product.findOneAndUpdate(activeProduct(id), { $set: { archivedAt: new Date() } })
+  // Return the previous reference so concurrent changes only remove the file they replaced.
+  setImage: (id, imageName) => Product.findOneAndUpdate(
+    activeProduct(id), { $set: { imageName } }, { returnDocument: 'before' }
+  ),
+  archive: id => Product.findOneAndUpdate(
+    activeProduct(id), { $set: { archivedAt: new Date(), imageName: null } }, { returnDocument: 'before' }
+  )
 };

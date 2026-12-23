@@ -1,4 +1,4 @@
-# CommerceIQ v0.8 — Product management and admin login
+# CommerceIQ v0.9 — Product management and admin login
 
 Inventory reads require a valid JWT. Product changes and sales require
 admin access. Health and login are public. The [login limit](api.md#access-and-login-limits)
@@ -31,6 +31,8 @@ chat, a screenshot or GitHub. `.gitignore` already excludes `.env`.
 | POST | `/api/v1/products` | Admin Bearer JWT | Add a product |
 | PATCH | `/api/v1/products/:id` | Admin Bearer JWT | Edit details or adjust stock with expectedStock |
 | DELETE | `/api/v1/products/:id` | Admin Bearer JWT | Archive a product |
+| GET | `/api/v1/products/:id/image` | Bearer JWT | Read a product photo |
+| PUT / DELETE | `/api/v1/products/:id/image` | Admin Bearer JWT | [Set or remove a photo](api.md#product-images) |
 | POST | `/api/v1/sales` | Admin Bearer JWT | [Record a sale](api.md) |
 | GET | `/api/inventory/forecast` or `/api/v1/inventory/forecast` | Bearer JWT | Reorder forecast |
 

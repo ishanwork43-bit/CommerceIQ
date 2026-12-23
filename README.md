@@ -4,7 +4,7 @@
 
 University-first Backend Engineering project based on **Project #25 — Inventory Reorder Point & Demand Forecasting Tool** from the supplied project ideas.
 
-> **v0.8 — React inventory dashboard.** Manage products, record sales and review reorder alerts from a responsive React and Vite client backed by Express and MongoDB.
+> **v0.9 — Product images.** Admins can preview, upload, replace and remove product photos in the React dashboard. Express authenticates image requests, and MongoDB stores the file references.
 
 ## What problem does it solve?
 
@@ -33,6 +33,30 @@ seven days**, including today. Search and filters change only the product list.
 The status column compares current stock to safety stock. Reorder alerts also
 consider recent sales and lead time. Use Refresh inventory to pick up changes
 from other sessions. A stale stock adjustment requires another review.
+
+### Product images
+
+Use **Add product** or **Edit product** to choose a JPEG, PNG or WebP up to
+2 MB, 6,000 pixels per side and 24 megapixels in total. Check the preview
+and save the form. To delete the photo, select **Remove** and save.
+Products without an available image show a box icon.
+
+- Run `npm ci --include=optional` in the project root on the target machine.
+  The lockfile pins Multer 2.5.0 and Sharp 0.35.6. Sharp uses native binaries
+  specific to the operating system and CPU. Keep optional dependencies enabled
+  and use a [supported platform](https://sharp.pixelplumbing.com/install/).
+  No separate image processing program is required on platforms with prebuilt binaries.
+- The API needs write access to `uploads/products/`. It creates the directory on
+  first upload. It stores metadata-free WebP files up to 1,200 pixels per side.
+  Git ignores the uploads and Vite build output. No database migration or new
+  environment variables are required.
+- **Local storage limitation.** Back up the files along with MongoDB. A cloud
+  host may discard local files on restart or redeployment, and separate server
+  instances usually have separate disks. Persistent shared storage would be
+  needed for that setup. Keep the directory private.
+
+See the [image API](docs/api.md#product-images) for permissions, error handling
+and cleanup behavior.
 
 ### Verify the build
 
@@ -96,7 +120,7 @@ See the [API guide](docs/api.md) for product queries, sale requests and stock ad
 
 **Phase 1 completion:** Explain and test edge cases; build the optional association-rule (support/confidence/lift) recommendation feature. This is an *extension* — not a replacement for the university algorithm.
 
-**Phase 2:** Product image uploads with Multer and deployment remain planned.
+**Phase 2:** Deployment remains planned.
 
 See [University compliance](docs/university-compliance.md), [requirements](docs/requirements.md) and [architecture](docs/architecture.md).
 

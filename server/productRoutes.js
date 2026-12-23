@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { addImageRoutes, removeImage } from './productImages.js';
 import { productStore as defaultStore } from './productStore.js';
 
 const productIdPattern = /^[0-9a-f]{24}$/i;
@@ -8,7 +9,7 @@ function present(product) {
   return {
     id: String(product._id), sku: product.sku, name: product.name,
     stock: product.stock, leadTimeDays: product.leadTimeDays,
-    safetyStock: product.safetyStock
+    safetyStock: product.safetyStock, hasImage: Boolean(product.imageName)
   };
 }
 
@@ -86,8 +87,9 @@ function sendDatabaseError(error, res, next) {
   return next(error);
 }
 
-export function createProductRoutes({ store = defaultStore, adminOnly }) {
+export function createProductRoutes({ store = defaultStore, adminOnly, imageDirectory }) {
   const router = Router();
+  addImageRoutes(router, { store, adminOnly, imageDirectory });
 
   router.get('/', async (req, res) => {
     const { data, error } = parseListQuery(req.query);
@@ -136,6 +138,7 @@ export function createProductRoutes({ store = defaultStore, adminOnly }) {
     if (!productIdPattern.test(req.params.id)) return res.status(400).json({ error: 'Invalid product ID.' });
     const archived = await store.archive(req.params.id);
     if (!archived) return res.status(404).json({ error: 'Product not found.' });
+    await removeImage(archived, imageDirectory);
     return res.status(204).end();
   });
 

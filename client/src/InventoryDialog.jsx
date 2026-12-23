@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { dayKey } from '../../phase-1/js/forecast.js';
 import { restockBody } from './inventory.js';
 import { useInventory, useLoad } from './InventoryContext.jsx';
+import { PhotoField, savePhoto } from './ProductPhoto.jsx';
 import { Icon } from './Icon.jsx';
 
 function ProductFields({ product }) {
@@ -59,6 +60,9 @@ export default function InventoryDialog({ action, product, close, saved }) {
   const dialog = useRef(null);
   const [sale, setSale] = useState({ productId: '', quantity: '', date: dayKey(new Date()) });
   const detail = useLoad(api, sale.productId ? '/products/' + sale.productId : null, revision);
+  // Undefined keeps the existing photo, null removes it, a File replaces it.
+  const [photo, setPhoto] = useState(undefined);
+  const [photoError, setPhotoError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [stale, setStale] = useState(false);
@@ -79,6 +83,7 @@ export default function InventoryDialog({ action, product, close, saved }) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     const path = product ? '/products/' + product.id : '/products';
+    let detailsSaved = false;
     setBusy(true);
     setError('');
     try {
@@ -105,12 +110,23 @@ export default function InventoryDialog({ action, product, close, saved }) {
           leadTimeDays: Number(fields.leadTimeDays), safetyStock: Number(fields.safetyStock)
         };
         if (!product) body.stock = Number(fields.stock);
-        await api(path, { method: product ? 'PATCH' : 'POST', body });
+        let id = product?.id;
+        if (!product || Object.keys(body).some(key => body[key] !== product[key])) {
+          const result = await api(path, { method: product ? 'PATCH' : 'POST', body });
+          id = result.product.id;
+          detailsSaved = true;
+        }
+        if (photo !== undefined) await savePhoto(api, id, photo);
         saved(product ? 'Product updated' : 'Product added');
       }
     } catch (err) {
-      setError(err.message);
-      setStale(err.status === 404 || (err.status === 409 && ['Restock', 'Record sale'].includes(action)));
+      if (detailsSaved) {
+        setError('Product details saved. Image change failed. ' + err.message + ' Reopen Edit to retry.');
+        setStale(true);
+      } else {
+        setError(err.message);
+        setStale(err.status === 404 || (err.status === 409 && ['Restock', 'Record sale'].includes(action)));
+      }
       setBusy(false);
     }
   }
@@ -129,12 +145,15 @@ export default function InventoryDialog({ action, product, close, saved }) {
           <label>Units received<input name="received" type="number" min="1" required /></label>
         </>}
         {action === 'Record sale' && <SaleFields value={sale} change={setSale} detail={detail} />}
-        {(action === 'Edit product' || action === 'Add product') && <ProductFields product={product} />}
+        {(action === 'Edit product' || action === 'Add product') && <>
+          <PhotoField product={product} photo={photo} setPhoto={setPhoto} error={photoError} setError={setPhotoError} />
+          <ProductFields product={product} />
+        </>}
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="button" disabled={busy} onClick={dismiss}>{stale ? 'Close and refresh' : 'Cancel'}</button>
-        <button disabled={busy || stale || Boolean(sale.productId && !detail.data)} className={action === 'Archive product' ? 'remove' : 'primary'}>
+        <button disabled={busy || stale || Boolean(photoError) || Boolean(sale.productId && !detail.data)} className={action === 'Archive product' ? 'remove' : 'primary'}>
           {busy ? 'Saving…' : action === 'Edit product' ? 'Save changes' : action}
         </button>
       </div>

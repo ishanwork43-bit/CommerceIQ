@@ -20,7 +20,7 @@ The **official Project #25** requirements come first. CommerceIQ extensions must
 - [x] Express `GET /api/inventory/forecast` implementing the same logic server-side.
 - [x] MongoDB `Product` and `SaleRecord` collections via Mongoose.
 - [x] JWT authentication and protected endpoints.
-- [ ] Multer product-image upload.
+- [x] Multer product-image upload.
 
 ## Portfolio extensions — not official Project #25 requirements
 

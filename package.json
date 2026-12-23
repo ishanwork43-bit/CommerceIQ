@@ -1,7 +1,7 @@
 {
   "name": "commerceiq",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
   "description": "University-first inventory forecasting project",
   "scripts": {
@@ -23,8 +23,10 @@
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.0.0",
+    "multer": "2.5.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sharp": "0.35.6"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

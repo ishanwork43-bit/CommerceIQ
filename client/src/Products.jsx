@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ProductPhoto } from './ProductPhoto.jsx';
 import { Icon } from './Icon.jsx';
 import { useInventory, useLoad } from './InventoryContext.jsx';
 import { productQuery, stockStatus } from './inventory.js';
@@ -8,7 +9,7 @@ function ProductRow({ product }) {
   const status = stockStatus(product);
   const color = product.stock === 0 ? 'danger' : product.stock <= product.safetyStock ? 'warn' : '';
   return <tr>
-    <td><strong>{product.name}</strong></td>
+    <td><div className="product-name"><ProductPhoto product={product} /><strong>{product.name}</strong></div></td>
     <td data-label="SKU">{product.sku}</td>
     <td data-label="Stock">{product.stock.toLocaleString()}</td>
     <td data-label="Status"><span className={'status ' + color}>{status}</span></td>

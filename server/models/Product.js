@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const wholeNumber = value => Number.isSafeInteger(value);
 const productSchema = new mongoose.Schema({
+  imageName: { type: String, default: null },
   archivedAt: { type: Date, default: null },
   sku: { type: String, required: true, trim: true, uppercase: true, unique: true, maxlength: 24 },
   name: { type: String, required: true, trim: true, maxlength: 60 },
