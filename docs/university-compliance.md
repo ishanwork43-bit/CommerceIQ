@@ -33,7 +33,8 @@ Other notice details: at least 75% attendance for final evaluation; regular GitH
 | Moving-average forecast | Implemented | js/forecast.js, tests |
 | Reorder-point formula | Implemented | js/forecast.js, tests |
 | DOM reorder warnings | Implemented | js/app.js |
-| React + Context | Planned | Future client/ |
+| React dashboard and controlled sales entry | Implemented | client/src/main.jsx, client/src/InventoryDialog.jsx |
+| Context-based reorder alerts | Implemented | client/src/InventoryContext.jsx, client/src/Overview.jsx |
 | Express forecast endpoint | Implemented and tested on a local replica set | server/app.js, tests/sales.mongo.js |
 | MongoDB Product & SaleRecord | Transactional sales tested on a local replica set | server/models/, server/inventoryRepository.js, tests/sales.mongo.js |
 | JWT auth | Required for inventory reads and writes. Writes also check the current admin role. | server/auth.js, server/app.js, tests/auth.test.js, tests/sales.mongo.js |
@@ -59,6 +60,18 @@ This extension demonstrates API validation, MongoDB queries and testing.
       (`server/productStore.js`).
 - [x] Combined queries, archived products, empty pages and unpaginated forecasts
       checked on a local replica set (`tests/sales.mongo.js`).
+
+## v0.8 React evidence
+
+- [x] Login, product management, sales entry, filtering, pagination, forecast
+      recommendations and logout tested in Chromium against a local test database.
+- [x] Responsive dashboard and sidebar share alerts from the complete forecast.
+      Product search leaves the seven-day totals unchanged.
+- [x] Client tests cover API requests and inventory calculations
+      (`npm run test:client`). Vite builds the client with `npm run build`.
+
+For a viva demo, record a sale dated today and compare stock, units sold and
+the reorder point. Restock above that point and check the shared alert count.
 
 ## Faculty confirmation required
 

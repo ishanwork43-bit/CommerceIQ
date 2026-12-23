@@ -30,15 +30,29 @@ Database connection must succeed before the HTTP server starts.
 Important: API unit tests inject fake data functions to avoid requiring a
 database. Run `npm run test:mongo` for live checks on a local replica set.
 
+## Phase 2 — React dashboard
+
+Vite serves `client/` and proxies relative `/api` requests to Express. In
+`client/src/main.jsx`, React holds the admin session in memory. The request
+helper attaches the JWT on protected requests. A 401 or 403 ends the session.
+
+- `Products.jsx` requests one page at a time. Changing a search or filter
+  resets the page and cancels outdated requests.
+- `InventoryContext.jsx` shares the full forecast, totals and alerts with the
+  dashboard, sidebar and forecast views. The server calculates reorder points.
+- `InventoryDialog.jsx` keeps product ID, quantity and date in React state
+  for controlled sales entry. Restocks send the expected and new stock counts.
+  Successful changes reload product and forecast data.
+- The client imports the existing pure date and stock helpers. Phase 1 still
+  uses its own LocalStorage and needs no API session.
+
 ## Next development milestones
 
 - Owner/staff permissions.
 - Multer product image upload.
-- React with Context-based reorder alerts.
 - Optional analytics and recommendations after the official core.
 
-Never store secrets in Git. Phase 1 browser LocalStorage and Phase 2 MongoDB
-remain independent until a future React integration.
+Keep database credentials and signing secrets out of the client and Git.
 
 ## Forecast calculation
 

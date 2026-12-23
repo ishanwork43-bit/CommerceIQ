@@ -1,7 +1,7 @@
 {
   "name": "commerceiq",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "description": "University-first inventory forecasting project",
   "scripts": {
@@ -11,14 +11,25 @@
     "db:seed": "node scripts/seed-db.mjs",
     "admin:create": "node scripts/create-admin.mjs",
     "test": "node --test tests/*.test.js",
-    "test:mongo": "node --test tests/sales.mongo.js"
+    "test:mongo": "node --test tests/sales.mongo.js",
+    "client:dev": "vite client",
+    "build": "vite build client",
+    "client:preview": "vite preview client",
+    "test:client": "node --test client/tests/*.test.js"
   },
   "dependencies": {
-    "express": "^5.1.0",
-    "mongoose": "^9.0.0",
-    "dotenv": "^17.2.3",
     "bcryptjs": "^3.0.3",
-    "jsonwebtoken": "^9.0.3"
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  }
 }

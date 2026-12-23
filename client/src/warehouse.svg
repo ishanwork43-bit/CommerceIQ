@@ -1,0 +1,48 @@
+<svg viewBox="0 0 560 410" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="grid" width="86" height="43" patternUnits="userSpaceOnUse">
+      <path d="M0 0l86 43M0 43L86 0" stroke="#365365" stroke-width=".7"/>
+    </pattern>
+    <g id="box" stroke="#102b3d" stroke-width="2" stroke-linejoin="round">
+      <path fill="#7ac6aa" d="M-86-43L0 0v80l-86-43z"/>
+      <path fill="#41927f" d="M86-43L0 0v80l86-43z"/>
+      <path fill="#b4e5ce" d="M0-86l86 43L0 0l-86-43z"/>
+      <path fill="#dcf6db" stroke="none" d="M-52-59l17-9 86 43-17 9z"/>
+      <path fill="#abdabb" stroke="none" d="M34-16l17-9v27L34 10z"/>
+      <g transform="translate(-74 -15) skewY(26.565)" stroke="none">
+        <rect width="37" height="28" rx="2" fill="#e3f5e7"/>
+        <path d="M5 6h16M5 10h11M5 19h27" stroke="#184053"/>
+        <path d="M6 14v10m4-10v10m3-10v10m6-10v10m5-10v10m3-10v10m4-10v10" stroke="#184053"/>
+      </g>
+      <path d="M56 39l5-8 5 3m-5-3v14m7-12 5-8 5 3m-5-3v14M56 52l22-11" stroke="#16485a" fill="none"/>
+    </g>
+    <g id="check" fill="none" stroke="#22475b" stroke-width="3" stroke-linecap="round">
+      <rect width="21" height="21" rx="4" stroke="#379678" fill="#d8eee2"/>
+      <path d="M5 10l4 4 7-8" stroke="#168366"/>
+      <path d="M35 6h72M35 15h47" stroke="#7b9d9f"/>
+    </g>
+  </defs>
+  <path fill="url(#grid)" d="M280 66L556 204v65L280 407 4 269v-65z"/>
+  <path d="M37 249l243-121 243 121-243 121z" fill="none" stroke="#719b9b" stroke-dasharray="5 6"/>
+  <path d="M66 269l214-107 214 107-214 107z" fill="#0a2133"/>
+  <g stroke="#102b3d" stroke-width="2" stroke-linejoin="round">
+    <path fill="#496d7d" d="M82 234l198 99v24L82 258z"/>
+    <path fill="#305569" d="M478 234l-198 99v24l198-99z"/>
+    <path fill="#739198" d="M82 234l198-99 198 99-198 99z"/>
+    <path fill="#102b3d" d="M100 253l68 34v10l-68-34zm94 47 68 34v10l-68-34zm268-47-68 34v10l68-34zm-94 47-68 34v10l68-34z"/>
+  </g>
+  <use href="#box" x="280" y="146"/>
+  <g transform="translate(316 83) skewY(-26.565)">
+    <rect x="6" y="6" width="143" height="176" rx="11" fill="#5d998c" stroke="#102b3d" stroke-width="3"/>
+    <rect width="143" height="176" rx="11" fill="#ebf6ea" stroke="#102b3d" stroke-width="3"/>
+    <rect x="17" y="20" width="63" height="8" rx="3" fill="#20455a"/>
+    <path d="M17 42h109" stroke="#bdd4cc" stroke-width="2"/>
+    <use href="#check" x="17" y="58"/>
+    <use href="#check" x="17" y="92"/>
+    <use href="#check" x="17" y="126"/>
+  </g>
+  <use href="#box" x="192" y="190"/>
+  <use href="#box" x="192" y="109"/>
+  <use href="#box" x="368" y="190"/>
+  <use href="#box" x="280" y="234"/>
+</svg>

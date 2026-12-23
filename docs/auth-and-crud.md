@@ -1,4 +1,4 @@
-# CommerceIQ v0.7 — Product management and admin login
+# CommerceIQ v0.8 — Product management and admin login
 
 Inventory reads require a valid JWT. Product changes and sales require
 admin access. Health and login are public. The [login limit](api.md#access-and-login-limits)
@@ -15,7 +15,7 @@ allows five attempts per IP in any 15 minutes, then returns 429.
    Use an email you control and a unique password of at least 12 characters.
 6. Run `npm run admin:create` once.
 7. **Remove `ADMIN_PASSWORD` from `.env` immediately** after account creation.
-8. Run `npm run api:dev`. Use Postman or curl to test the endpoints.
+8. Run `npm run api:dev`. Start the [React client](../README.md#run-the-react-dashboard) or test with Postman.
 
 **Do not** paste the `.env`, JWT, Atlas password, or full connection URI into
 chat, a screenshot or GitHub. `.gitignore` already excludes `.env`.

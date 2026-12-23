@@ -15,8 +15,8 @@ The **official Project #25** requirements come first. CommerceIQ extensions must
 
 ## Phase 2 — required from project ideas PDF
 
-- [ ] React inventory dashboard and controlled sales-entry form.
-- [ ] Context-based reorder alerts.
+- [x] React inventory dashboard and controlled sales-entry form.
+- [x] Context-based reorder alerts.
 - [x] Express `GET /api/inventory/forecast` implementing the same logic server-side.
 - [x] MongoDB `Product` and `SaleRecord` collections via Mongoose.
 - [x] JWT authentication and protected endpoints.

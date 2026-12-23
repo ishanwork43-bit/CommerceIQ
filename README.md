@@ -4,13 +4,45 @@
 
 University-first Backend Engineering project based on **Project #25 — Inventory Reorder Point & Demand Forecasting Tool** from the supplied project ideas.
 
-> **v0.7 — Product search and pagination.** Search by name or SKU, filter by stock status and sort by name or stock. Inventory requests require a JWT. MongoDB transactions keep stock and sales history in sync.
+> **v0.8 — React inventory dashboard.** Manage products, record sales and review reorder alerts from a responsive React and Vite client backed by Express and MongoDB.
 
 ## What problem does it solve?
 
 A small shop owner may know how much stock is left, but not *when to order more*. CommerceIQ records sales and calculates a simple daily demand forecast. It then recommends a reorder threshold using the product's supplier lead time and safety stock.
 
-We will later add a secure backend, order management, business analytics, and explainable product-bundle recommendations. We are deliberately not building everything at once.
+## Run the React dashboard
+
+Use Node.js 22.12+ or 20.19+ on the 20.x line. Run commands in the project root.
+Use a development database for demos. Changes from this client persist in the
+database connected to Express. Sales require MongoDB transaction support.
+
+1. Run `npm ci` to install the locked backend and frontend dependencies.
+2. For first-time setup, follow [database setup](docs/database-setup.md) and
+   [admin setup](docs/auth-and-crud.md). Keep secrets in the private server configuration.
+   If these are already configured, use your existing admin account.
+3. In one terminal run `npm run api:dev` to start Express on port 4000.
+4. In a second terminal run `npm run client:dev` to start Vite. Open the printed
+   URL (normally <http://localhost:5173>) and sign in.
+
+Vite forwards `/api` calls to Express. If the backend uses a different port, set
+`API_PORT` in the terminal running Vite too. The JWT stays in React memory.
+Reloading or logging out clears it. Login accepts five attempts per IP in 15 minutes.
+
+The dashboard totals cover all active products. Sales show **units sold over
+seven days**, including today. Search and filters change only the product list.
+The status column compares current stock to safety stock. Reorder alerts also
+consider recent sales and lead time. Use Refresh inventory to pick up changes
+from other sessions. A stale stock adjustment requires another review.
+
+### Verify the build
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run the offline backend and Phase 1 tests |
+| `npm run test:client` | Check API requests, totals, inventory status, restocks and query parameters |
+| `npm run test:mongo` | Use an isolated database on a running local replica set |
+| `npm run build` | Compile the production client into `client/dist` |
+| `npm run client:preview` | Preview the built client locally while Express is running |
 
 ## Run Phase 1
 
@@ -30,7 +62,7 @@ npm test
 
 You can also use VS Code Live Server and open `phase-1/index.html`.
 
-## MongoDB-backed API — early Phase 2
+## MongoDB-backed API
 
 Run `npm ci` and follow [database setup](docs/database-setup.md) and
 [admin setup](docs/auth-and-crud.md). Sales require a MongoDB replica set or Atlas.
@@ -64,7 +96,7 @@ See the [API guide](docs/api.md) for product queries, sale requests and stock ad
 
 **Phase 1 completion:** Explain and test edge cases; build the optional association-rule (support/confidence/lift) recommendation feature. This is an *extension* — not a replacement for the university algorithm.
 
-**Phase 2:** Multer uploads and React with Context alerts are planned. Order processing, analytics, tests and deployment follow once the university core is stable.
+**Phase 2:** Product image uploads with Multer and deployment remain planned.
 
 See [University compliance](docs/university-compliance.md), [requirements](docs/requirements.md) and [architecture](docs/architecture.md).
 

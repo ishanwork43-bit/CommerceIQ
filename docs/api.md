@@ -1,4 +1,4 @@
-# CommerceIQ v0.7 API
+# CommerceIQ v0.8 API
 
 Run `npm ci`, follow [database setup](database-setup.md) and [admin setup](auth-and-crud.md),
 then start the API with `npm run api:dev`. The default base URL is `http://localhost:4000`.
