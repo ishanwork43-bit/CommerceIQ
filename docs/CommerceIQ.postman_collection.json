@@ -1,13 +1,13 @@
 {
   "info": {
     "name": "CommerceIQ v1.0 inventory demo",
-    "description": "Run in order on a disposable local database. Set local environment email and password. Creates and archives a product and retains a sale.",
+    "description": "Start npm run postman:api, import its temporary environment and run all 12 requests in order on loopback.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://127.0.0.1:4000"
+      "value": "http://127.0.0.1:4001"
     }
   ],
   "auth": {
@@ -101,6 +101,7 @@
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+              "pm.test('Login returns a JWT', () => pm.expect(pm.response.json().accessToken).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
               "pm.variables.set('token', pm.response.json().accessToken);"
             ]
           }
@@ -334,6 +335,21 @@
           }
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.variables.get('baseUrl') !== 'http://127.0.0.1:4001' ||",
+          "    pm.environment.get('email') !== 'postman@example.test' || !pm.environment.get('password')) {",
+          "  console.error('Select the temporary CommerceIQ environment from npm run postman:api.');",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
     }
   ]
 }

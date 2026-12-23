@@ -251,11 +251,74 @@ is null. Archiving removes the item on reload. All writes still use HTTP.
 
 ## Postman demo
 
-Import [CommerceIQ.postman_collection.json](CommerceIQ.postman_collection.json).
-Use a disposable local replica set and a test admin. Set local environment
-values `email` and `password` and leave `baseUrl` on loopback. Keep credentials
-out of exports. Run the whole collection in order in Collection Runner with
-a short delay to observe changes in a signed-in dashboard. The login token
-and new product ID are scoped to the run. Use the same calendar date on the
-runner and server. The workflow creates and archives a demo product and leaves
-its sale for history. It checks HTTP responses. Run `npm test` for socket assertions.
+### Start the isolated HTTP API
+
+1. Run `npm ci` from the project root if dependencies are missing.
+2. Reuse the local MongoDB replica-set primary on `127.0.0.1:27017`. If
+   you need a new one, follow only [Optional local replica set](database-setup.md#optional-local-replica-set).
+   Use a free port 27017 with a local mongod. Do not use a tunnel or initialize
+   an existing database. A standalone server cannot run the sale transaction.
+3. Run `npm run postman:api` on the computer running Postman. Wait for
+   `Postman API ready` and keep the terminal open. If port 4001 is busy,
+   resolve the conflict before sending requests.
+
+The script connects directly to loopback with no replica discovery or Atlas
+fallback. It skips dotenv and the normal server, seed and admin commands.
+Each run gets a random database, signing key and temporary admin password,
+three products, six sales and a temporary uploads directory. The collection
+creates its own Demo Mouse. The regular dashboard on port 4000 uses separate data.
+
+### Run in Postman Desktop
+
+1. Use a current Desktop version in a private local workspace. Click **Import**
+   and select [CommerceIQ.postman_collection.json](CommerceIQ.postman_collection.json)
+   from `docs/`. Use this version if an older copy is installed.
+2. Click **Import** again. Paste the full path printed after **Import environment**
+   into the file chooser (macOS **Cmd+Shift+G**, Linux **Ctrl+L**).
+   Select the newly imported **CommerceIQ local …** environment.
+   It supplies `baseUrl`, `email` and `password`. Keep the file private.
+   Do not share, sync or export the values or save response examples.
+3. Open **Collections → CommerceIQ v1.0 inventory demo → … → Run collection**.
+   Select **Run manually**, confirm the matching environment and
+   `http://127.0.0.1:4001`, select all 12 in their original order, set
+   **Iterations** to **1** and leave the data file empty. Leave **Keep variable
+   values** and **Persist responses** off where available. Click **Run CommerceIQ
+   v1.0 inventory demo**.
+4. Check for **12 requests, 18 passed assertions, zero failures or skips**.
+   Skips indicate a missing environment or unsafe URL. A new API session needs
+   its newly generated environment. Login is limited to five attempts in 15 minutes.
+
+The first three requests bypass bearer auth. Login stores the JWT in the
+run-local `token` variable. The remaining nine inherit `Bearer {{token}}`.
+Creation stores `productId` and sale entry sets `today`. Run the whole sequence
+together using the same local date on the API and client.
+
+| # | Request | Expected HTTP and checks |
+|---|---|---|
+| 1 | Health | 200 |
+| 2 | Reject missing JWT | 401 |
+| 3 | Admin login | 200, JWT returned |
+| 4 | Create demo product | 201 |
+| 5 | List products | 200 |
+| 6 | Sell to reorder point | 201, 3 remaining |
+| 7 | Check alert true | 200, point 3, alert true |
+| 8 | Reject oversell | 409 |
+| 9 | Restock | 200 |
+| 10 | Check alert false | 200, point 3, alert false |
+| 11 | Archive demo product | 204 |
+| 12 | Confirm archived | 404 |
+
+### Clean up
+
+Press **Ctrl+C once** in the API terminal with MongoDB still running. Wait for
+`Removed commerceiq_postman_…` and the shell prompt. Delete the matching imported
+environment from **Environments** in Postman. The collection can stay. Stop
+mongod only if you started a dedicated instance for this demo.
+
+A forced kill or database outage can interrupt cleanup. In that case, confirm
+the API has stopped. Connect Compass directly to
+`mongodb://127.0.0.1:27017/?directConnection=true`. Match the **entire**
+`commerceiq_postman_<UUID>` name against the startup message before dropping
+only that database. Remove only the exact temporary directory printed for
+that run. If unsure of either name, leave it alone. Never delete the replica
+set data directory.

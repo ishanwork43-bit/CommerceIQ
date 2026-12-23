@@ -39,7 +39,9 @@ updates. After a connection loss, it reconnects and reloads current data. A stal
 Use a disposable local replica set. Open two signed-in windows. Create a product
 with 6 units, 4 days of lead time and 1 safety unit. Sell 3 today. The second
 window should show 3 left and a reorder point of 3. Restock to 8 to clear the
-alert. The [Postman workflow](docs/api.md#postman-demo) can drive the same demo.
+alert. For an isolated HTTP demo, run `npm run postman:api` with a local
+replica set and follow the [Postman desktop steps](docs/api.md#postman-demo).
+This separate API uses port 4001 and its own temporary database.
 Run one API process. Offline alerts are not replayed.
 
 ### Product images

@@ -12,6 +12,7 @@
     "admin:create": "node scripts/create-admin.mjs",
     "test": "node --test tests/*.test.js",
     "test:mongo": "node --test tests/sales.mongo.js",
+    "postman:api": "node scripts/postman-api.mjs",
     "client:dev": "vite client",
     "build": "vite build client",
     "client:preview": "vite preview client",
