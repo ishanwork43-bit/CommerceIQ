@@ -25,6 +25,16 @@ test('does not include sales older than the moving average window', () => {
   assert.equal(result.averageDailyDemand, 1);
 });
 
+test('includes sales six days ago and excludes sales seven days ago across New Year', () => {
+  const sales = [
+    { productId: product.id, quantity: 14, date: '2025-12-28' },
+    { productId: product.id, quantity: 21, date: '2025-12-27' }
+  ];
+  const result = calculateForecast(product, sales, new Date(2026, 0, 3, 12));
+  assert.equal(result.unitsSold, 14);
+  assert.equal(result.averageDailyDemand, 2);
+});
+
 test('ignores other products and future-dated entries', () => {
   const result = calculateForecast(product, [sale(50, 1, 'another-product'), sale(3, -1)], today);
   assert.equal(result.unitsSold, 0);

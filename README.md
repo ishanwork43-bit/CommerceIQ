@@ -27,12 +27,15 @@ is separate.
 An admin can sign in, add or edit products, receive stock, record sales and
 archive discontinued items while keeping their sales history. The product
 list supports search by name or SKU, filtering, sorting and pagination.
+**Reset filters** clears the search and status, sorts by name A–Z and returns
+to page one with 10 products per page.
 Multer receives product images and Sharp validates and converts them to WebP.
 
 ## How the forecast works
 
 The calculation includes today and the previous six calendar days. Days with
-no sales count as zero.
+no sales count as zero. The [boundary test](tests/forecast.test.js) checks
+that on January 3, December 28 counts and December 27 falls outside the window.
 
 ```text
 Average daily demand = units sold in 7 days / 7
@@ -101,6 +104,9 @@ or transaction-capable Atlas cluster. Use a development database for demos.
 
 ![Sales form for 12 mechanical keyboards with 25 in stock](docs/screenshots/record-sale.webp)
 
+Enter a valid quantity to preview the remaining stock. The server checks stock
+again when you submit the sale.
+
 *In the sample inventory, selling 12 keyboards leaves 13. With 14 sold over
 seven days, a five-day lead time and four safety units, the new reorder point
 is 14. The keyboard now appears in the alerts.*
@@ -114,9 +120,9 @@ All screenshots use synthetic products and a test account.
 
 ## Tests and verification
 
-| Command | Local v1.1 result |
+| Command | Local v1.2 result |
 | --- | --- |
-| `npm test` | 54 backend and Phase 1 tests passed |
+| `npm test` | 55 backend and Phase 1 tests passed |
 | `npm run test:client` | 10 client tests passed |
 | `npm run test:mongo` | 9 integration tests passed on an isolated local replica set |
 | `npm run build` | Production client built in `client/dist/` |

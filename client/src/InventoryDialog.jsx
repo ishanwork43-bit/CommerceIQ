@@ -29,6 +29,10 @@ function ProductFields({ product }) {
 function SaleFields({ value, change, detail }) {
   const { items = [] } = useInventory();
   const today = dayKey(new Date());
+  const product = detail.data?.product;
+  const quantity = Number(value.quantity);
+  const showRemaining = product && !detail.loading && Number.isSafeInteger(quantity)
+    && quantity > 0 && quantity <= product.stock;
   return <>
     <label>Product
       <select value={value.productId} onChange={e => change({ ...value, productId: e.target.value })} required>
@@ -40,7 +44,10 @@ function SaleFields({ value, change, detail }) {
     </label>
     {value.productId && detail.loading && <small role="status">Checking stock…</small>}
     {detail.error && <p className="error" role="alert">{detail.error}</p>}
-    {detail.data && <small>SKU {detail.data.product.sku} · {detail.data.product.stock} available</small>}
+    {product && <small role="status">
+      SKU {product.sku} · {product.stock} available
+      {showRemaining && ` · Remaining stock: ${product.stock - quantity}`}
+    </small>}
     <div className="pair">
       <label>Quantity sold
         <input type="number" min="1" required value={value.quantity}

@@ -37,6 +37,12 @@ export default function Products() {
   function update(changes) {
     setFilters(previous => ({ ...previous, page: 1, ...changes }));
   }
+
+  function resetFilters() {
+    setSearch('');
+    setFilters(initial);
+  }
+
   useEffect(() => {
     const timer = setTimeout(() => {
       if (search !== filters.search) update({ search });
@@ -74,12 +80,13 @@ export default function Products() {
         <option value="stock-asc">Stock: low first</option>
         <option value="stock-desc">Stock: high first</option>
       </select>
+      <button className="link" onClick={resetFilters}>Reset filters</button>
     </div>
     {loading && !data && <div className="empty" role="status">Loading products…</div>}
     {error && <div className="error" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
     {data && !data.items.length && <div className="empty">
       {filters.search.trim() || filters.status
-        ? <>No matching products. <button className="link" onClick={() => { setSearch(''); setFilters(initial); }}>Clear filters</button></>
+        ? <>No matching products. <button className="link" onClick={resetFilters}>Clear filters</button></>
         : <>No active products. <button className="link" onClick={() => open('Add product')}>Add your first product</button></>}
     </div>}
     {data && data.items.length > 0 && <>
