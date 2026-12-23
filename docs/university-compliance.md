@@ -110,7 +110,7 @@ The rubric does not assign Socket.IO a separate mark.
       `client/tests/realtime.test.js` covers reconnect, duplicate IDs and cleanup.
 - [x] API documentation and tests — [Postman collection](CommerceIQ.postman_collection.json),
       [demo steps](api.md#postman-demo) and automated HTTP and socket tests.
-      HTTP requests were replayed locally outside Postman.
+      The earlier local HTTP replay was separate from the Desktop run below.
 - [ ] Student evidence still required for Git contribution, presentation and
       faculty decisions above. Deployment is outside this milestone.
 
@@ -118,3 +118,16 @@ Security review scope is local application behavior and dependency advisories.
 Logout disconnects the browser and clears its in-memory JWT. A copied token
 remains usable until expiry while the account retains access. Use HTTPS/WSS
 outside local development. No deployment or penetration test is claimed.
+
+## v1.1 verification and pending evidence
+
+- [x] **Postman Desktop** — the student confirmed 12 requests executed,
+      18/18 assertions passed and zero failures. The collection covers login,
+      a missing token, a sale at the reorder point, overselling, restocking
+      and archival. See the [expected responses](api.md#postman-demo).
+- [x] [Application screenshots](screenshots/) show both phases using synthetic
+      data. They document the UI separately from the Postman result.
+- [ ] Personal contribution and viva evidence remain with the student.
+      See the [learning log](learning-log.md) and [requirements](requirements.md).
+- [ ] Faculty decisions listed above and complete course syllabus coverage
+      remain unverified. The [deployment guide](deployment.md) is a plan.

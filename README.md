@@ -1,154 +1,146 @@
 # CommerceIQ
 
-**Intelligent E-commerce Operations, Inventory Forecasting & Recommendation Platform**
+CommerceIQ helps a shop decide when to order more stock. It is based on
+**Project #25 — Inventory Reorder Point & Demand Forecasting Tool** for
+Chitkara University's Back End Engineering course (24CAI0303).
 
-University-first Backend Engineering project based on **Project #25 — Inventory Reorder Point & Demand Forecasting Tool** from the supplied project ideas.
+A shop may have ten units left and still need to order today. The decision
+depends on how quickly the product sells, how long the supplier takes and
+how much stock the shop wants to keep in reserve. CommerceIQ uses those
+three inputs to calculate a reorder point for each product.
 
-> **v1.0 — Real-time inventory alerts.** Signed-in admins see stock changes, sales and reorder alerts across open dashboards.
+![Inventory dashboard showing 41 units in stock, 30 sold and two reorder alerts](docs/screenshots/dashboard.webp)
 
-## What problem does it solve?
+*The dashboard counts all active products. Sales cover the last seven days.*
 
-A small shop owner may know how much stock is left, but not *when to order more*. CommerceIQ records sales and calculates a simple daily demand forecast. It then recommends a reorder threshold using the product's supplier lead time and safety stock.
+## Two phases
 
-## Run the React dashboard
+**Phase 1** uses HTML, CSS and vanilla JavaScript. The browser saves products
+and sales in LocalStorage. JavaScript updates the table and highlights products
+that need reordering. [View the Phase 1 dashboard](docs/screenshots/phase-1.webp).
 
-Use Node.js 22.12+ or 20.19+ on the 20.x line. Run commands in the project root.
-Use a development database for demos. Changes from this client persist in the
-database connected to Express. Sales require MongoDB transaction support.
+**Phase 2** uses React, Vite and Context for the interface. A Node.js and
+Express API uses Mongoose to store products and sales in MongoDB. The two
+phases share the [forecast calculation](phase-1/js/forecast.js). Their data
+is separate.
 
-1. Run `npm ci` to install the locked backend and frontend dependencies.
-2. For first-time setup, follow [database setup](docs/database-setup.md) and
-   [admin setup](docs/auth-and-crud.md). Keep secrets in the private server configuration.
-   If these are already configured, use your existing admin account.
-3. In one terminal run `npm run api:dev` to start Express on port 4000.
-4. In a second terminal run `npm run client:dev` to start Vite. Open the printed
-   URL (normally <http://localhost:5173>) and sign in.
+An admin can sign in, add or edit products, receive stock, record sales and
+archive discontinued items while keeping their sales history. The product
+list supports search by name or SKU, filtering, sorting and pagination.
+Multer receives product images and Sharp validates and converts them to WebP.
 
-Vite forwards `/api` and `/socket.io` to the same Node server. If the backend uses a different port, set
-`API_PORT` in the terminal running Vite too. The JWT stays in React memory.
-Reloading or logging out clears it. Login accepts five attempts per IP in 15 minutes.
+## How the forecast works
 
-The dashboard totals cover all active products. Sales show **units sold over
-seven days**, including today. Search and filters change only the product list.
-The status column compares current stock to safety stock. Reorder alerts also
-consider recent sales and lead time. **Live** means the dashboard is listening for
-updates. After a connection loss, it reconnects and reloads current data. A stale stock adjustment requires another review.
+The calculation includes today and the previous six calendar days. Days with
+no sales count as zero.
 
-### Demonstrate live updates
+```text
+Average daily demand = units sold in 7 days / 7
+Reorder point = ceil(average daily demand × lead time in days + safety stock)
+Reorder when stock ≤ reorder point
+```
 
-Use a disposable local replica set. Open two signed-in windows. Create a product
-with 6 units, 4 days of lead time and 1 safety unit. Sell 3 today. The second
-window should show 3 left and a reorder point of 3. Restock to 8 to clear the
-alert. For an isolated HTTP demo, run `npm run postman:api` with a local
-replica set and follow the [Postman desktop steps](docs/api.md#postman-demo).
-This separate API uses port 4001 and its own temporary database.
-Run one API process. Offline alerts are not replayed.
+For example, a mouse sold 14 units in seven days. That averages 2 per day.
+Delivery takes 4 days and the shop keeps 3 units in reserve. The reorder
+point is **2 × 4 + 3 = 11 units**. At 10 units the shop should reorder.
+The formula rounds fractional results up to the next whole unit.
 
-### Product images
+![Forecast table with demand, stock, reorder points and recommendations](docs/screenshots/forecast.webp)
 
-Use **Add product** or **Edit product** to choose a JPEG, PNG or WebP up to
-2 MB, 6,000 pixels per side and 24 megapixels in total. Check the preview
-and save the form. To delete the photo, select **Remove** and save.
-Products without an available image show a box icon.
+*The product list compares stock with safety stock. The forecast also accounts
+for demand during delivery, so an item marked “In stock” can need reordering.*
 
-- Run `npm ci --include=optional` in the project root on the target machine.
-  The lockfile pins Multer 2.5.0 and Sharp 0.35.6. Sharp uses native binaries
-  specific to the operating system and CPU. Keep optional dependencies enabled
-  and use a [supported platform](https://sharp.pixelplumbing.com/install/).
-  No separate image processing program is required on platforms with prebuilt binaries.
-- The API needs write access to `uploads/products/`. It creates the directory on
-  first upload. It stores metadata-free WebP files up to 1,200 pixels per side.
-  Git ignores the uploads and Vite build output. No database migration or new
-  environment variables are required.
-- **Local storage limitation.** Back up the files along with MongoDB. A cloud
-  host may discard local files on restart or redeployment, and separate server
-  instances usually have separate disks. Persistent shared storage would be
-  needed for that setup. Keep the directory private.
+## Architecture and data flow
 
-See the [image API](docs/api.md#product-images) for permissions, error handling
-and cleanup behavior.
+```mermaid
+flowchart LR
+  UI[React frontend] -->|HTTP| API[Express REST API]
+  API -->|Inventory requests| Auth[JWT middleware]
+  Auth --> Routes[Product, sale and forecast routes]
+  Routes --> Models[Mongoose]
+  Models <--> DB[(MongoDB)]
+  Routes --> Forecast[Seven-day forecast]
+  Routes -->|After successful writes| Events[EventEmitter]
+  Events --> Socket[Socket.IO]
+  Socket -->|Notify signed-in admins| UI
+```
 
-### Verify the build
+A sale checks available stock and deducts it in one database update. A MongoDB
+transaction saves that change and the sale together. If either fails, both
+are rolled back. After a successful commit, Socket.IO tells connected admins
+about the change. React reloads the latest data and shares alerts through Context.
 
-| Command | Purpose |
-| --- | --- |
-| `npm test` | Run the offline backend and Phase 1 tests |
-| `npm run test:client` | Check API requests, totals, inventory status, restocks and query parameters |
-| `npm run test:mongo` | Use an isolated database on a running local replica set |
-| `npm run build` | Compile the production client into `client/dist` |
-| `npm run client:preview` | Preview the built client locally while Express is running |
+See the [architecture notes](docs/architecture.md) and [API reference](docs/api.md)
+for request formats, permissions and error responses. Both
+`GET /api/inventory/forecast` and `GET /api/v1/inventory/forecast` use the same formula.
 
 ## Run Phase 1
 
-Requirements: **Node.js 20+**. No packages or API keys required.
+From the repository root, run `npm run dev` and open <http://localhost:5500>.
+Choose **Load sample data** to try the prototype. It needs only Node.js and
+a browser.
 
-```bash
-npm run dev
-```
+## Run the React dashboard
 
-Open <http://localhost:5500>. Click **Load sample data** to see a realistic demo, or enter your own products and sales.
+Use Node.js 22.12 or a newer supported release, npm and a MongoDB replica set
+or transaction-capable Atlas cluster. Use a development database for demos.
 
-To run the full offline test suite after installing dependencies with `npm ci`:
+1. Run `npm ci --include=optional` in the project root. Sharp needs the native
+   packages for your operating system and CPU.
+2. Follow [database setup](docs/database-setup.md) and [admin setup](docs/auth-and-crud.md).
+   Keep the MongoDB URI, signing key and admin credentials private. If you
+   already have an admin, skip account creation.
+3. Optionally run `npm run db:seed` to add sample products and sales to the
+   configured development database.
+4. Run `npm run api:dev` in one terminal. Check <http://localhost:4000/api/v1/health>.
+5. Run `npm run client:dev` in another terminal. Open the URL printed by Vite
+   (usually <http://localhost:5173>) and sign in. If you change `API_PORT`,
+   set it in the Vite terminal too.
 
-```bash
-npm test
-```
+### Try a sale
 
-You can also use VS Code Live Server and open `phase-1/index.html`.
+![Sales form for 12 mechanical keyboards with 25 in stock](docs/screenshots/record-sale.webp)
 
-## MongoDB-backed API
+*In the sample inventory, selling 12 keyboards leaves 13. With 14 sold over
+seven days, a five-day lead time and four safety units, the new reorder point
+is 14. The keyboard now appears in the alerts.*
 
-Run `npm ci` and follow [database setup](docs/database-setup.md) and
-[admin setup](docs/auth-and-crud.md). Sales require a MongoDB replica set or Atlas.
-The demo seed is optional.
+[Product management](docs/screenshots/products.webp) ·
+[Image upload preview](docs/screenshots/image-upload.webp) ·
+[Reorder alerts after the sale](docs/screenshots/reorder-alerts.webp) ·
+[Mobile dashboard](docs/screenshots/mobile.webp)
 
-```bash
-npm run db:seed
-npm run api:dev
-```
+All screenshots use synthetic products and a test account.
 
-Check `http://localhost:4000/api/v1/health`, then [log in](docs/auth-and-crud.md)
-and use the bearer token to read products and forecasts. Phase 1 remains separate and uses LocalStorage.
+## Tests and verification
 
-See the [API guide](docs/api.md) for product queries, sale requests and stock adjustments.
-`npm test` runs offline. `npm run test:mongo` checks transactions on a local replica set.
+| Command | Local v1.1 result |
+| --- | --- |
+| `npm test` | 54 backend and Phase 1 tests passed |
+| `npm run test:client` | 10 client tests passed |
+| `npm run test:mongo` | 9 integration tests passed on an isolated local replica set |
+| `npm run build` | Production client built in `client/dist/` |
 
-## What works today
+For an isolated HTTP demo, start the [local replica set](docs/database-setup.md#optional-local-replica-set)
+and run `npm run postman:api`. Follow the [Postman Desktop instructions](docs/api.md#postman-demo)
+to import the collection and temporary environment. This API uses port 4001
+and its own database. Stop it with Ctrl+C while MongoDB is still running.
 
-- Add products with SKU, stock, supplier lead time, and safety stock.
-- Record a dated sale; on-hand inventory decreases, and a sale record is saved.
-- Restock existing products; quantities are validated, saved to LocalStorage, and reflected in reorder alerts.
-- Prevent duplicate SKUs, invalid quantities, and selling more units than available.
-- Store Phase 1 data in browser LocalStorage.
-- Compute a **7-day moving average** of units sold per day, including days with zero sales.
-- Compute **reorder point = ceil(average daily demand × lead time + safety stock)**.
-- Mark products that have reached or fallen below the reorder point.
-- Load synthetic example data and clear the demo when needed.
-- JWT-protected product writes and `POST /api/v1/sales` with stock checks, rollback and seven-day forecast updates.
+The student confirmed **12 requests, 18/18 assertions passed and zero failures**
+in Postman Desktop. This is a separate result from the automated tests.
 
-## What comes next
+## Known limitations
 
-**Phase 1 completion:** Explain and test edge cases; build the optional association-rule (support/confidence/lift) recommendation feature. This is an *extension* — not a replacement for the university algorithm.
+- A seven-day average reacts to recent sales. It cannot predict seasonal
+  changes or promotions in advance.
+- The JWT stays in React memory. Reloading the page requires another login.
+- Live updates and login limits apply to one API process. Reconnecting reloads
+  current inventory. Use **Refresh inventory** after direct database changes.
+- JPEG, PNG and WebP uploads are limited to 2 MB, 6,000 pixels per side and
+  24 megapixels. MongoDB stores the filename. Back up the private
+  `uploads/products/` directory separately.
 
-**Phase 2:** Deployment remains planned.
-
-See [University compliance](docs/university-compliance.md), [requirements](docs/requirements.md) and [architecture](docs/architecture.md).
-
-## An example you should be able to explain in viva
-
-In the last seven days, suppose a product sold 14 units. Average daily demand = `14 / 7 = 2`. Supplier lead time is 4 days, with 3 units of safety stock.
-
-`Reorder point = ceil(2 × 4 + 3) = 11 units`.
-
-If current stock is 10, the product needs a reorder warning. This is a simple historical moving average, **not a trained ML model**.
-
-## Academic integrity and ownership
-
-This is an AI-assisted starter, **not a substitute for personal understanding**. Run it, change a small feature yourself, manually check the algorithm with your own numbers, and explain each function. Keep real commit history and an honest [learning log](docs/learning-log.md). Never fabricate contribution evidence or call planned features "done".
-
-## Faculty questions to confirm
-
-1. Is extending official Project #25 as CommerceIQ accepted?
-2. Can this project be submitted individually? The marking notice discusses teams of 3–4 but does not explicitly decide this case.
-3. What stage and dates are expected for CA1 and CA2?
-4. Which advanced syllabus items must be demonstrated inside this project?
+See the [deployment guide](docs/deployment.md) for hosting requirements.
+Deployment remains pending. The [university checklist](docs/university-compliance.md)
+tracks project evidence and open faculty questions. The [learning log](docs/learning-log.md)
+is for the student's own work and reasoning.
