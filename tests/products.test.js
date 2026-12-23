@@ -36,7 +36,7 @@ function createFixture() {
       }
       const updated = { ...old, ...data };
       records.set(id, updated);
-      return updated;
+      return old;
     },
     archive: async id => {
       const product = active(id);

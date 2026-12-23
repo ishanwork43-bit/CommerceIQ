@@ -72,3 +72,26 @@ Daily demand = units sold in the last 7 calendar days / 7.
 Reorder point = ceil(daily demand * supplier lead time + safety stock).
 A reorder alert appears when current stock <= reorder point.
 This moving average is not a trained machine learning model.
+
+## Real-time flow and viva notes
+
+1. **EventEmitter** is Node's in-process dispatcher. Each Express app has one.
+   Routes publish a named change after the write succeeds. A sale waits for
+   the entire transaction to commit so retries cannot send extra alerts.
+2. **Event-driven design** separates writes from delivery. The shared forecast
+   compares stock and demand before and after a change. A threshold crossing
+   also emits local `reorder:changed`. The socket listener forwards only the
+   original change with the transition included. Listener errors cannot undo a sale.
+3. **HTTP and WebSocket** share the Node HTTP server. HTTP handles individual
+   requests and responses. WebSocket keeps a two-way connection open so the
+   server can push updates. Socket.IO adds events, polling fallback and retries.
+4. **Socket authentication** checks the same signed JWT as Express, then verifies
+   the current admin account. The server checks access before delivery and
+   disconnects expired sessions. The client cannot submit writes over the socket.
+5. **React Context** shares connection status and refreshed inventory across
+   views. One subscription per signed-in workspace remembers the last 100
+   event IDs, groups refreshes within 100 ms and disconnects on logout.
+
+Events are best effort within one process. A reconnect fetches current data.
+Direct database edits and calendar changes alone do not emit events. Use
+Refresh inventory for those cases. The HTTP forecast remains authoritative.

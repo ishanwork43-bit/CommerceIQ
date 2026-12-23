@@ -91,3 +91,30 @@ the reorder point. Restock above that point and check the shared alert count.
 - Whether every advanced syllabus topic is compulsory for the project.
 
 Do not describe not-started items as implemented in demos or your resume.
+
+## v1.0 compliance audit and security review
+
+Project #25 retains the Phase 1 algorithm and the React, Express, MongoDB,
+JWT and upload evidence above. Live delivery extends the syllabus coverage.
+The rubric does not assign Socket.IO a separate mark.
+
+- [x] Backend and architecture — post-commit events, threshold crossings and
+      rollback checks in `server/inventoryEvents.js`, `server/forecast.js`,
+      `tests/realtime.test.js` and `tests/sales.mongo.js`.
+- [x] Security — REST and sockets share signature, issuer, audience and expiry
+      checks. Test missing, forged and expired tokens, role changes, deleted
+      accounts and failed account lookups. Only current admins receive events.
+      No credentials, image paths or full sale records are broadcast. Socket
+      input is capped at 20 KiB and no client write handlers are registered.
+- [x] Usability — two Chromium sessions demonstrated sale, alert and restock.
+      `client/tests/realtime.test.js` covers reconnect, duplicate IDs and cleanup.
+- [x] API documentation and tests — [Postman collection](CommerceIQ.postman_collection.json),
+      [demo steps](api.md#postman-demo) and automated HTTP and socket tests.
+      HTTP requests were replayed locally outside Postman.
+- [ ] Student evidence still required for Git contribution, presentation and
+      faculty decisions above. Deployment is outside this milestone.
+
+Security review scope is local application behavior and dependency advisories.
+Logout disconnects the browser and clears its in-memory JWT. A copied token
+remains usable until expiry while the account retains access. Use HTTPS/WSS
+outside local development. No deployment or penetration test is claimed.

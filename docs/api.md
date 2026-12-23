@@ -1,4 +1,4 @@
-# CommerceIQ v0.9 API
+# CommerceIQ v1.0 API
 
 Run `npm ci`, follow [database setup](database-setup.md) and [admin setup](auth-and-crud.md),
 then start the API with `npm run api:dev`. The default base URL is `http://localhost:4000`.
@@ -213,3 +213,49 @@ example and request the forecast again.
   It creates and drops a uniquely named test database, ignoring `.env`.
   It checks login, account removal, product queries and pagination, concurrent
   purchases, stale edits, forecast dates, archival and rollback. The rollback test deliberately triggers a database failure and logs a generic error.
+
+## Live inventory updates
+
+Use Socket.IO 4 on the API origin, default path `/socket.io`. Pass the login
+JWT in the handshake, never in the URL. The Vite proxy supports both polling
+and WebSocket upgrades.
+
+```js
+import { io } from 'socket.io-client';
+
+const socket = io({ auth: { token: accessToken } });
+socket.on('inventory:updated', change => console.log(change));
+```
+
+The token and current account must both be admin. Handshake errors use
+`connect_error` with `Access denied.` or `Authentication unavailable.`.
+Expired sessions disconnect. Removed accounts lose access before the next
+delivery. Sign in again after access ends. Retry temporary network failures
+and reload the forecast and current product page on reconnect.
+
+One server message represents each successful change. Example sale at threshold
+
+```json
+{
+  "eventId": "1d2e731b-c44b-42a4-8881-e09ffa621c7d",
+  "type": "sale:recorded",
+  "productId": "507f191e810c19729de86001",
+  "reorder": { "name": "Mouse", "stock": 3, "reorderPoint": 3, "needsReorder": true }
+}
+```
+
+Types are `sale:recorded`, `stock:updated`, `product:created`, `product:updated`
+(including images) and `product:archived`. A newly low product triggers an alert.
+A transition above the point sends `needsReorder: false`. Otherwise `reorder`
+is null. Archiving removes the item on reload. All writes still use HTTP.
+
+## Postman demo
+
+Import [CommerceIQ.postman_collection.json](CommerceIQ.postman_collection.json).
+Use a disposable local replica set and a test admin. Set local environment
+values `email` and `password` and leave `baseUrl` on loopback. Keep credentials
+out of exports. Run the whole collection in order in Collection Runner with
+a short delay to observe changes in a signed-in dashboard. The login token
+and new product ID are scoped to the run. Use the same calendar date on the
+runner and server. The workflow creates and archives a demo product and leaves
+its sale for history. It checks HTTP responses. Run `npm test` for socket assertions.

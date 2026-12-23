@@ -6,6 +6,9 @@ import sharp from 'sharp';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { io as connect } from 'socket.io-client';
+import { createInventoryServer } from '../server/realtime.js';
 import { createApp } from '../server/app.js';
 import { createToken } from '../server/auth.js';
 import Product from '../server/models/Product.js';
@@ -123,6 +126,9 @@ test('a sale racing with archival leaves consistent stock and history', async ()
 
 test('a failed sale insert rolls back the deduction', async () => {
   const id = await createProduct('ROLLBACK');
+  const emitted = [];
+  const collect = change => emitted.push(change);
+  app.locals.inventoryEvents.on('sale:recorded', collect);
   // Force MongoDB to reject inserts for this product after the stock update.
   await mongoose.connection.db.command({
     collMod: SaleRecord.collection.name,
@@ -135,6 +141,8 @@ test('a failed sale insert rolls back the deduction', async () => {
     assert.equal((await Product.findById(id)).stock, 7);
     assert.equal(await SaleRecord.countDocuments({ product: id }), 0);
   });
+  app.locals.inventoryEvents.off('sale:recorded', collect);
+  assert.deepEqual(emitted, []);
 });
 
 async function listProducts(base, query) {
@@ -228,4 +236,33 @@ test('concurrent replacements leave one referenced file and archiving removes it
     assert.equal((await upload('green')).status, 404);
     assert.deepEqual(await readdir(imageDirectory), []);
   });
+});
+
+test('a committed sale reaches the demand-based reorder point and a restock clears it', { timeout: 10000 }, async t => {
+  const { server, io } = createInventoryServer({ jwtSecret, imageDirectory });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const socket = connect(base, { auth: { token }, reconnection: false });
+  t.after(async () => {
+    socket.disconnect();
+    await io.close();
+  });
+  await once(socket, 'connect');
+  const { id } = await Product.create({ sku: 'LIVE', name: 'Mouse', stock: 6, leadTimeDays: 4, safetyStock: 1 });
+  const recorded = once(socket, 'inventory:updated');
+  assert.equal((await sell(base, id, 3)).status, 201);
+  const [sale] = await recorded;
+  assert.equal(sale.type, 'sale:recorded');
+  assert.deepEqual(sale.reorder, { name: 'Mouse', stock: 3, needsReorder: true, reorderPoint: 3 });
+  assert.equal(await SaleRecord.countDocuments({ product: id }), 1);
+
+  const restocked = once(socket, 'inventory:updated');
+  const res = await request(base, '/api/v1/products/' + id, {
+    method: 'PATCH', token, body: { expectedStock: 3, stock: 8 }
+  });
+  assert.equal(res.status, 200);
+  const [update] = await restocked;
+  assert.equal(update.type, 'stock:updated');
+  assert.equal(update.reorder.needsReorder, false);
 });

@@ -4,7 +4,7 @@
 
 University-first Backend Engineering project based on **Project #25 — Inventory Reorder Point & Demand Forecasting Tool** from the supplied project ideas.
 
-> **v0.9 — Product images.** Admins can preview, upload, replace and remove product photos in the React dashboard. Express authenticates image requests, and MongoDB stores the file references.
+> **v1.0 — Real-time inventory alerts.** Signed-in admins see stock changes, sales and reorder alerts across open dashboards.
 
 ## What problem does it solve?
 
@@ -24,15 +24,23 @@ database connected to Express. Sales require MongoDB transaction support.
 4. In a second terminal run `npm run client:dev` to start Vite. Open the printed
    URL (normally <http://localhost:5173>) and sign in.
 
-Vite forwards `/api` calls to Express. If the backend uses a different port, set
+Vite forwards `/api` and `/socket.io` to the same Node server. If the backend uses a different port, set
 `API_PORT` in the terminal running Vite too. The JWT stays in React memory.
 Reloading or logging out clears it. Login accepts five attempts per IP in 15 minutes.
 
 The dashboard totals cover all active products. Sales show **units sold over
 seven days**, including today. Search and filters change only the product list.
 The status column compares current stock to safety stock. Reorder alerts also
-consider recent sales and lead time. Use Refresh inventory to pick up changes
-from other sessions. A stale stock adjustment requires another review.
+consider recent sales and lead time. **Live** means the dashboard is listening for
+updates. After a connection loss, it reconnects and reloads current data. A stale stock adjustment requires another review.
+
+### Demonstrate live updates
+
+Use a disposable local replica set. Open two signed-in windows. Create a product
+with 6 units, 4 days of lead time and 1 safety unit. Sell 3 today. The second
+window should show 3 left and a reorder point of 3. Restock to 8 to clear the
+alert. The [Postman workflow](docs/api.md#postman-demo) can drive the same demo.
+Run one API process. Offline alerts are not replayed.
 
 ### Product images
 

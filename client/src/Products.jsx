@@ -75,7 +75,7 @@ export default function Products() {
         <option value="stock-desc">Stock: high first</option>
       </select>
     </div>
-    {loading && <div className="empty" role="status">Loading products…</div>}
+    {loading && !data && <div className="empty" role="status">Loading products…</div>}
     {error && <div className="error" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
     {data && !data.items.length && <div className="empty">
       {filters.search.trim() || filters.status

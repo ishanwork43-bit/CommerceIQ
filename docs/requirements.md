@@ -29,6 +29,7 @@ The **official Project #25** requirements come first. CommerceIQ extensions must
 - [ ] Product-bundle recommendations using support, confidence, and lift.
 - [x] Login rate limiting, centralized API errors and API tests.
 - [x] Product pagination, search, inventory filtering and sorting.
-- [ ] Optional advanced syllabus demonstrations (Socket.IO, EJS, Redis, FastAPI/actual model, Docker, Kubernetes).
+- [x] Node EventEmitter and Socket.IO inventory updates (syllabus extension).
+- [ ] Optional advanced syllabus demonstrations (EJS, Redis, FastAPI/actual model, Docker, Kubernetes).
 
 Avoid full shopping cart/payment gateway, real merchant integration, external AI API, and complex microservices in the first milestone.

@@ -1,3 +1,4 @@
+import { publishChange } from './inventoryEvents.js';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { mkdir, open, readFile, unlink } from 'node:fs/promises';
@@ -121,6 +122,7 @@ export function addImageRoutes(router, { store, adminOnly, imageDirectory = uplo
 
     const previous = await saveImage(req.params.id.toLowerCase(), bytes, imageDirectory, store);
     if (!previous) return res.status(404).json({ error: 'Product not found.' });
+    publishChange(req, 'product:updated', previous._id);
     await removeImage(previous, imageDirectory);
     return res.status(204).end();
   });
@@ -128,6 +130,7 @@ export function addImageRoutes(router, { store, adminOnly, imageDirectory = uplo
   router.delete(path, adminOnly, checkId, async (req, res) => {
     const previous = await store.setImage(req.params.id, null);
     if (!previous) return res.status(404).json({ error: 'Product not found.' });
+    publishChange(req, 'product:updated', previous._id);
     await removeImage(previous, imageDirectory);
     return res.status(204).end();
   });

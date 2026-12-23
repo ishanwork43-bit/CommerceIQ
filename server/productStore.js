@@ -38,8 +38,8 @@ export const productStore = {
     const filter = activeProduct(id);
     if (expectedStock !== undefined) filter.stock = expectedStock;
     return Product.findOneAndUpdate(filter, { $set: changes }, {
-      returnDocument: 'after', runValidators: true
-    });
+      returnDocument: 'before', runValidators: true
+    }).lean();
   },
   // Return the previous reference so concurrent changes only remove the file they replaced.
   setImage: (id, imageName) => Product.findOneAndUpdate(

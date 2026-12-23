@@ -30,6 +30,20 @@ export function createToken(user, secret) {
   });
 }
 
+export function verifyAccessToken(token, secret) {
+  if (!hasSafeSecret(secret) || typeof token !== 'string') return null;
+  try {
+    const claims = jwt.verify(token, secret, tokenOptions);
+    if (typeof claims.sub !== 'string' || !/^[a-f0-9]{24}$/i.test(claims.sub) ||
+        typeof claims.exp !== 'number' || typeof claims.role !== 'string' || !claims.role) {
+      return null;
+    }
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
 export function requireUser(secret, findUser = findAuthUser) {
   return async (req, res, next) => {
     if (!hasSafeSecret(secret)) {
@@ -39,17 +53,8 @@ export function requireUser(secret, findUser = findAuthUser) {
     const match = /^Bearer (\S+)$/i.exec(req.get('authorization') || '');
     if (!match) return res.status(401).json({ error: 'Authentication required.' });
 
-    let claims;
-    try {
-      claims = jwt.verify(match[1], secret, tokenOptions);
-    } catch {
-      return res.status(401).json({ error: 'Invalid or expired token.' });
-    }
-
-    if (typeof claims.sub !== 'string' || !/^[a-f0-9]{24}$/i.test(claims.sub) ||
-        typeof claims.exp !== 'number' || typeof claims.role !== 'string' || !claims.role) {
-      return res.status(401).json({ error: 'Invalid or expired token.' });
-    }
+    const claims = verifyAccessToken(match[1], secret);
+    if (!claims) return res.status(401).json({ error: 'Invalid or expired token.' });
 
     // Recheck the account so deleted users and old role grants cannot authorize writes.
     const user = await findUser(claims.sub);

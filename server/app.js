@@ -1,5 +1,7 @@
+import { EventEmitter } from 'node:events';
+import { recentSales } from './forecast.js';
 import express from 'express';
-import { calculateForecast, dayKey, daysAgo, FORECAST_DAYS } from '../phase-1/js/forecast.js';
+import { calculateForecast, FORECAST_DAYS } from '../phase-1/js/forecast.js';
 import { loadProducts, loadSales, recordSale } from './inventoryRepository.js';
 import { authenticateUser, findAuthUser, createToken, hasSafeSecret, requireUser, requireAdmin } from './auth.js';
 import { createLoginLimiter } from './loginLimiter.js';
@@ -18,6 +20,7 @@ export function createApp({
   jwtSecret = process.env.JWT_SECRET
 } = {}) {
   const app = express();
+  app.locals.inventoryEvents = new EventEmitter();
   app.disable('x-powered-by');
   const parseJson = express.json({ limit: '20kb' });
 
@@ -45,7 +48,7 @@ export function createApp({
   const forecasts = ['/api/inventory/forecast', '/api/v1/inventory/forecast'];
   app.use(['/api/v1/products', '/api/v1/sales', ...forecasts], requireUser(jwtSecret, findUser), parseJson);
 
-  app.use('/api/v1/products', createProductRoutes({ store: productStore, adminOnly: requireAdmin, imageDirectory }));
+  app.use('/api/v1/products', createProductRoutes({ store: productStore, adminOnly: requireAdmin, imageDirectory, readSales }));
   app.use('/api/v1/sales', createSaleRoutes({ saveSale, adminOnly: requireAdmin }));
 
   app.get(forecasts, async (req, res) => {
@@ -61,11 +64,7 @@ export function createApp({
     if (productId && !selected.length) return res.status(404).json({ error: 'Product not found.' });
 
     const today = new Date();
-    const records = await readSales(selected.map(p => p._id), daysAgo(FORECAST_DAYS - 1, today), dayKey(today));
-    const sales = records.map(r => ({
-      productId: String(r.product), quantity: r.quantity,
-      date: r.date instanceof Date ? r.date.toISOString().slice(0, 10) : r.date
-    }));
+    const sales = await recentSales(readSales, selected.map(p => p._id), today);
     const items = selected.map(p => ({
       productId: String(p._id), name: p.name, stock: p.stock, hasImage: Boolean(p.imageName),
       ...calculateForecast({ ...p, id: String(p._id) }, sales, today)

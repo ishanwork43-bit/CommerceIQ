@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { request } from './api.js';
-import { InventoryContext, useInventory, useLoad } from './InventoryContext.jsx';
+import { InventoryContext, useInventory, useInventorySync, useLoad } from './InventoryContext.jsx';
 import { summarize } from './inventory.js';
 import { Brand, Icon } from './Icon.jsx';
 import Login from './Login.jsx';
@@ -13,7 +13,7 @@ import './style.css';
 const pages = { Dashboard: 'grid', Products: 'box', Forecast: 'chart', 'Reorder alerts': 'bell' };
 
 function Sidebar({ email, logout, current, navigate }) {
-  const { summary } = useInventory();
+  const { summary, connection } = useInventory();
   return <aside>
     <Brand />
     <nav aria-label="Inventory">
@@ -24,22 +24,22 @@ function Sidebar({ email, logout, current, navigate }) {
         </button>)}
     </nav>
     <div className="account">
+      <span role="status" className={'connection' + (connection === 'Live' ? ' live' : '')}>{connection}</span>
       <span className="avatar">{email[0].toUpperCase()}</span>
       <div><strong>Admin</strong><small title={email}>{email}</small></div>
-      <button className="icon" title="Log out" aria-label="Log out" onClick={logout}><Icon name="exit" /></button>
+      <button className="icon" title="Log out" aria-label="Log out" onClick={() => logout()}><Icon name="exit" /></button>
     </div>
   </aside>;
 }
 
 function Workspace({ session, logout, api }) {
   const [page, setPage] = useState('Dashboard');
-  const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [notice, setNotice] = useState('');
+  const { connection, revision, refresh } = useInventorySync(session.token, setNotice, logout);
   const { data, loading, error } = useLoad(api, '/inventory/forecast', revision);
   const summary = data && summarize(data.items);
 
-  function refresh() { setRevision(value => value + 1); }
   function open(action, product) { setDialog({ action, product }); }
   function navigate(name) {
     setPage(name);
@@ -57,7 +57,7 @@ function Workspace({ session, logout, api }) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  return <InventoryContext.Provider value={{ summary, items: data?.items, api, revision, open, refresh }}>
+  return <InventoryContext.Provider value={{ summary, items: data?.items, api, revision, open, refresh, connection }}>
     <Sidebar email={session.email} current={page} navigate={navigate} logout={logout} />
     <main className="workspace">
       <header>
@@ -77,7 +77,7 @@ function Workspace({ session, logout, api }) {
           <button className="primary" onClick={() => open('Add product')}><Icon name="plus" />Add product</button>
         </div>
       </header>
-      {loading && <p role="status">Loading inventory…</p>}
+      {loading && !data && <p role="status">Loading inventory…</p>}
       {error && <div className="error" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
       {data && page === 'Dashboard' && <Dashboard navigate={navigate} />}
       {(page === 'Products' || page === 'Dashboard') && <Products />}
@@ -92,10 +92,10 @@ function Workspace({ session, logout, api }) {
 function App() {
   const [session, setSession] = useState(null);
   const [message, setMessage] = useState('');
-  function logout(reason = '') {
+  const logout = useCallback((reason = '') => {
     setMessage(reason);
     setSession(null);
-  }
+  }, []);
   const api = useCallback(async (path, options) => {
     try {
       return await request(path, { ...options, token: session.token });
@@ -103,10 +103,10 @@ function App() {
       if (error.status === 401 || error.status === 403) logout('Session ended. Please sign in again.');
       throw error;
     }
-  }, [session]);
+  }, [session, logout]);
 
   return session
-    ? <Workspace session={session} logout={() => logout()} api={api} />
+    ? <Workspace session={session} logout={logout} api={api} />
     : <Login onLogin={setSession} message={message} />;
 }
 

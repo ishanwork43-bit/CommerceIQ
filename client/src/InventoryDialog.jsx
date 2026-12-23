@@ -27,7 +27,7 @@ function ProductFields({ product }) {
 }
 
 function SaleFields({ value, change, detail }) {
-  const { items } = useInventory();
+  const { items = [] } = useInventory();
   const today = dayKey(new Date());
   return <>
     <label>Product
@@ -153,7 +153,7 @@ export default function InventoryDialog({ action, product, close, saved }) {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="button" disabled={busy} onClick={dismiss}>{stale ? 'Close and refresh' : 'Cancel'}</button>
-        <button disabled={busy || stale || Boolean(photoError) || Boolean(sale.productId && !detail.data)} className={action === 'Archive product' ? 'remove' : 'primary'}>
+        <button disabled={busy || stale || Boolean(photoError) || Boolean(sale.productId && (detail.loading || !detail.data))} className={action === 'Archive product' ? 'remove' : 'primary'}>
           {busy ? 'Saving…' : action === 'Edit product' ? 'Save changes' : action}
         </button>
       </div>

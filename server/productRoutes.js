@@ -1,3 +1,5 @@
+import { recentSales, reorderChange } from './forecast.js';
+import { publishChange } from './inventoryEvents.js';
 import { Router } from 'express';
 import { addImageRoutes, removeImage } from './productImages.js';
 import { productStore as defaultStore } from './productStore.js';
@@ -87,7 +89,7 @@ function sendDatabaseError(error, res, next) {
   return next(error);
 }
 
-export function createProductRoutes({ store = defaultStore, adminOnly, imageDirectory }) {
+export function createProductRoutes({ store = defaultStore, adminOnly, imageDirectory, readSales }) {
   const router = Router();
   addImageRoutes(router, { store, adminOnly, imageDirectory });
 
@@ -115,6 +117,8 @@ export function createProductRoutes({ store = defaultStore, adminOnly, imageDire
     if (error) return res.status(400).json({ error });
     try {
       const product = await store.create(data);
+      const reorder = reorderChange(null, { ...data, _id: product._id }, [], new Date());
+      publishChange(req, 'product:created', product._id, reorder);
       return res.status(201).json({ product: present(product) });
     } catch (failure) { return sendDatabaseError(failure, res, next); }
   });
@@ -125,11 +129,18 @@ export function createProductRoutes({ store = defaultStore, adminOnly, imageDire
     if (error) return res.status(400).json({ error });
     try {
       const { expectedStock, ...changes } = data;
-      const product = await store.update(req.params.id, changes, expectedStock);
-      if (!product && expectedStock !== undefined && await store.findOne(req.params.id)) {
+      const affectsForecast = ['stock', 'safetyStock', 'leadTimeDays'].some(key => key in changes);
+      const today = new Date();
+      const sales = affectsForecast ? await recentSales(readSales, [req.params.id], today) : [];
+      const previous = await store.update(req.params.id, changes, expectedStock);
+      if (!previous && expectedStock !== undefined && await store.findOne(req.params.id)) {
         return res.status(409).json({ error: 'Stock changed. Reload the product before adjusting stock.' });
       }
-      if (!product) return res.status(404).json({ error: 'Product not found.' });
+      if (!previous) return res.status(404).json({ error: 'Product not found.' });
+      const product = { ...previous, ...changes };
+      const reorder = affectsForecast ? reorderChange(previous, product, sales, today) : null;
+      const type = previous.stock !== product.stock ? 'stock:updated' : 'product:updated';
+      publishChange(req, type, product._id, reorder);
       return res.json({ product: present(product) });
     } catch (failure) { return sendDatabaseError(failure, res, next); }
   });
@@ -138,6 +149,7 @@ export function createProductRoutes({ store = defaultStore, adminOnly, imageDire
     if (!productIdPattern.test(req.params.id)) return res.status(400).json({ error: 'Invalid product ID.' });
     const archived = await store.archive(req.params.id);
     if (!archived) return res.status(404).json({ error: 'Product not found.' });
+    publishChange(req, 'product:archived', archived._id);
     await removeImage(archived, imageDirectory);
     return res.status(204).end();
   });

@@ -1,3 +1,4 @@
+import { publishChange } from './inventoryEvents.js';
 import { Router } from 'express';
 import { dayKey } from '../phase-1/js/forecast.js';
 
@@ -39,7 +40,8 @@ export function createSaleRoutes({ saveSale, adminOnly }) {
     if (result.error === 'insufficient_stock') {
       return res.status(409).json({ error: 'Insufficient stock.' });
     }
-    const { sale, remainingStock } = result;
+    const { sale, remainingStock, reorder } = result;
+    publishChange(req, 'sale:recorded', sale.product, reorder);
     return res.status(201).json({
       sale: { id: String(sale._id), productId: String(sale.product), quantity, date },
       remainingStock

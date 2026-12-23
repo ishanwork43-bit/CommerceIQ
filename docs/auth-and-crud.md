@@ -1,4 +1,4 @@
-# CommerceIQ v0.9 — Product management and admin login
+# CommerceIQ v1.0 — Product management and admin login
 
 Inventory reads require a valid JWT. Product changes and sales require
 admin access. Health and login are public. The [login limit](api.md#access-and-login-limits)
