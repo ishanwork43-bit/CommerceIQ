@@ -1,7 +1,16 @@
 # Render Free and Atlas Free setup
 
-This is a deployment plan. The production server was tested locally. No Render
-service or Atlas deployment was created or verified for v1.3.
+## Live deployment — v1.3
+
+**Live URL** — <https://commerceiq-xhm9.onrender.com>
+
+The student verified that the Render web service connected to MongoDB Atlas.
+The student also signed in on a mobile device, retrieved product images,
+checked sales forecasts and reorder alerts, and confirmed that stock changes
+appeared in other sessions without a manual refresh.
+
+The restart test for image persistence ran on a local database. The steps
+below explain how to set up a separate demo and repeat the checks.
 
 One Node process serves the built React app, Express routes and Socket.IO.
 Use the same HTTPS URL for all three. There is no second frontend service,
@@ -84,7 +93,7 @@ unset. Express binds to `0.0.0.0` on the assigned port. The build includes
 Vite and Sharp's platform-specific packages. Only `client/dist/` is served
 as public files. A missing build or unsafe JWT secret prevents startup.
 
-## 4. Verify the deployed URL
+## 4. Checks to repeat after deployment
 
 - Open the generated HTTPS address. Render terminates TLS. Check that the
   React page and its assets load. Never send credentials over plain HTTP.

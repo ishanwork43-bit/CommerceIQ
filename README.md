@@ -1,5 +1,7 @@
 # CommerceIQ
 
+[Open the live v1.3 dashboard](https://commerceiq-xhm9.onrender.com) · Admin login required
+
 CommerceIQ helps a shop decide when to order more stock. It is based on
 **Project #25 — Inventory Reorder Point & Demand Forecasting Tool** for
 Chitkara University's Back End Engineering course (24CAI0303).
@@ -137,6 +139,13 @@ in Postman Desktop. This is a separate result from the automated tests.
 
 ## Render Free deployment
 
+The student verified that CommerceIQ runs on Render and connects to MongoDB
+Atlas. On the live site, the student confirmed mobile login, product image
+loading, sales forecasts, reorder alerts and real-time stock updates across
+sessions.
+
+### Set up a separate demo
+
 1. Create a separate Atlas Free demo cluster. Restrict the database user to
    `commerceiq_demo` and create the first app admin privately from your computer.
 2. Use [render.yaml](render.yaml) to configure one Free Node 24 web service.
@@ -147,9 +156,7 @@ in Postman Desktop. This is a separate result from the automated tests.
    on Render's assigned `PORT`. Check `/api/v1/health` and sign in over HTTPS.
 
 Follow the [deployment guide](docs/deployment.md) for the exact settings and
-safe admin setup. Local checks covered the built client, authenticated API,
-Socket.IO and image retrieval after restarting Node. Render and Atlas have
-not been tested in the cloud.
+safe admin setup. The image persistence test after a server restart ran locally.
 
 ## Known limitations
 

@@ -112,12 +112,12 @@ The rubric does not assign Socket.IO a separate mark.
       [demo steps](api.md#postman-demo) and automated HTTP and socket tests.
       The earlier local HTTP replay was separate from the Desktop run below.
 - [ ] Student evidence still required for Git contribution, presentation and
-      faculty decisions above. Deployment is outside this milestone.
+      faculty decisions above. The live deployment is recorded under v1.3.
 
 Security review scope is local application behavior and dependency advisories.
 Logout disconnects the browser and clears its in-memory JWT. A copied token
 remains usable until expiry while the account retains access. Use HTTPS/WSS
-outside local development. No deployment or penetration test is claimed.
+outside local development. No penetration test is claimed.
 
 ## v1.1 verification and pending evidence
 
@@ -130,4 +130,25 @@ outside local development. No deployment or penetration test is claimed.
 - [ ] Personal contribution and viva evidence remain with the student.
       See the [learning log](learning-log.md) and [requirements](requirements.md).
 - [ ] Faculty decisions listed above and complete course syllabus coverage
-      remain unverified. The [deployment guide](deployment.md) is a plan.
+      remain unverified.
+
+## v1.3 live deployment
+
+The student verified these checks on the [live Render site](https://commerceiq-xhm9.onrender.com).
+
+- [x] CommerceIQ deployed successfully on Render and connected to MongoDB Atlas.
+- [x] Admin login worked on a mobile device.
+- [x] The dashboard retrieved and displayed product images.
+- [x] Sales forecasts and reorder alerts appeared in the dashboard.
+- [x] Stock changes appeared in other sessions without a manual refresh.
+
+The [deployment guide](deployment.md) separates these checks from local tests.
+
+## Final submission checklist
+
+- [ ] Confirm the submission format, deadline and any open faculty questions.
+- [ ] Include the GitHub repository link and live URL. Keep credentials private.
+- [ ] Have the Phase 1 demo, React screenshots and Postman Desktop results ready.
+- [ ] Prepare a worked example of the seven-day forecast and reorder point.
+- [ ] Be ready to show how a sale updates stock and sends a live alert.
+- [ ] Explain your own contribution using actual changes and Git history.
