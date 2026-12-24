@@ -4,7 +4,7 @@ import { connectDatabase } from '../server/db.js';
 import User from '../server/models/User.js';
 import Product from '../server/models/Product.js';
 import SaleRecord from '../server/models/SaleRecord.js';
-import { products, sales } from '../server/demoData.js';
+import { sampleState } from '../phase-1/js/storage.js';
 
 try {
   if (process.env.NODE_ENV === 'production') throw new Error('Demo seeding is disabled in production.');
@@ -15,6 +15,7 @@ try {
   await Product.init();
   await SaleRecord.init();
 
+  const { products, sales } = sampleState();
   const ids = new Map();
   for (const p of products) {
     const item = await Product.findOneAndUpdate(

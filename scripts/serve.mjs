@@ -1,5 +1,4 @@
-// Small static file server. Phase 1 remains plain HTML/CSS/JavaScript.
-// No Express or third-party dependencies are used yet.
+// Serve only the standalone Phase 1 files.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';

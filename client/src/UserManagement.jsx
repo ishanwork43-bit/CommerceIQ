@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useInventory, useLoad } from './InventoryContext.jsx';
 import { Icon } from './Icon.jsx';
 

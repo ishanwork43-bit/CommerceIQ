@@ -119,7 +119,7 @@ test('Multer rejects missing, extra and malformed multipart data', async t => {
   });
 });
 
-test('image reads require authentication, writes require admin and stored paths are never trusted', async t => {
+test('image routes reject missing tokens, unauthorized writes and unsafe stored paths', async t => {
   const { app, product } = fixture(t);
   await withServer(app, async base => {
     assert.equal((await request(base, path)).status, 401);

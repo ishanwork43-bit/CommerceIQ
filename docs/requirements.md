@@ -1,35 +1,19 @@
-# CommerceIQ — Requirements (2026-12-17)
+# CommerceIQ v1.4.1 project scope
 
-The **official Project #25** requirements come first. CommerceIQ extensions must not displace them.
+Chitkara University’s Project #25 asks when a shop should reorder a product.
+The [compliance checklist](university-compliance.md) maps each requirement to
+source files and test evidence.
 
-## Phase 1 — required from project ideas PDF
+| Phase | What to demonstrate |
+| --- | --- |
+| 1 · Browser prototype | Enter a sale, reload the page and show saved products, sales and DOM alerts. Explain the seven-day moving average and reorder point by hand. |
+| 2 · MERN application | Sign in, add a product with a photo, record a sale in the controlled React form and show the shared Context alert. Trace a forecast request through Express to MongoDB. |
 
-- [x] Vanilla JavaScript with a sales-entry form.
-- [x] Persist product and sale information in LocalStorage.
-- [x] Calculate a moving-average demand forecast from sales history.
-- [x] Calculate reorder point: `lead time × average demand + safety stock`.
-- [x] Flag products needing reorder in the DOM.
-- [x] Validate form inputs and display clear feedback (additional robustness).
-- [ ] Student verifies the formula by hand and records reasoning.
-- [ ] Student records one personally implemented improvement and associated test.
+The project also demonstrates independent shops, Super Admin permissions,
+transactional sales, pagination, rate limiting, Socket.IO and theme selection.
+These extend the core demonstration.
 
-## Phase 2 — required from project ideas PDF
-
-- [x] React inventory dashboard and controlled sales-entry form.
-- [x] Context-based reorder alerts.
-- [x] Express `GET /api/inventory/forecast` implementing the same logic server-side.
-- [x] MongoDB `Product` and `SaleRecord` collections via Mongoose.
-- [x] JWT authentication and protected endpoints.
-- [x] Multer product-image upload.
-
-## Portfolio extensions — not official Project #25 requirements
-
-- [ ] Order creation with authoritative totals and safe inventory updates.
-- [ ] Sales and revenue dashboard.
-- [ ] Product-bundle recommendations using support, confidence, and lift.
-- [x] Login rate limiting, centralized API errors and API tests.
-- [x] Product pagination, search, inventory filtering and sorting.
-- [x] Node EventEmitter and Socket.IO inventory updates (syllabus extension).
-- [ ] Optional advanced syllabus demonstrations (EJS, Redis, FastAPI/actual model, Docker, Kubernetes).
-
-Avoid full shopping cart/payment gateway, real merchant integration, external AI API, and complex microservices in the first milestone.
+EJS, Redis, FastAPI, trained models, Docker and Kubernetes are outside this
+implementation. Confirm any separate course requirements with faculty.
+Use actual commits and your [personal notes](learning-log.md) to explain
+a change you made and how you tested it.

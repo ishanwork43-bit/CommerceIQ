@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dayKey } from '../../phase-1/js/forecast.js';
 import { restockBody } from './inventory.js';
 import { useInventory, useLoad } from './InventoryContext.jsx';

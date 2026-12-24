@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ProductPhoto } from './ProductPhoto.jsx';
 import { Icon } from './Icon.jsx';
 import { useInventory, useLoad } from './InventoryContext.jsx';

@@ -1,77 +1,14 @@
-# Render Free and Atlas Free setup
+# CommerceIQ v1.4.1 deployment
 
-## Live deployment — v1.3
+The student confirms that [CommerceIQ v1.4.1 is live on Render](https://commerceiq-xhm9.onrender.com).
+The student previously verified Atlas connectivity, mobile login, product
+photos, sales forecasts, reorder alerts and live stock updates. See the
+[verification record](university-compliance.md#verification) for local checks.
 
-**Live URL** — <https://commerceiq-xhm9.onrender.com>
-
-The student verified that the Render web service connected to MongoDB Atlas.
-The student also signed in on a mobile device, retrieved product images,
-checked sales forecasts and reorder alerts, and confirmed that stock changes
-appeared in other sessions without a manual refresh.
-
-The restart test for image persistence ran on a local database. The steps
-below explain how to set up a separate demo and repeat the checks.
-
-One Node process serves the built React app, Express routes and Socket.IO.
-Use the same HTTPS URL for all three. There is no second frontend service,
-public API key, persistent disk or background worker.
-
-## Upgrade from v1.3
-
-v1.4 has been tested locally. No upgrade of the live database is implied.
-For an empty database skip migration and use the fresh setup below.
-
-1. Run `npm ci --include=dev --include=optional`. Use a transaction-capable
-   replica set. Rehearse the upgrade on a private restored copy first.
-   Keep the old app offline during the real upgrade, including workers,
-   seed commands and automatic deploys. v1.3 has no shop filters.
-2. With writes stopped, take a database snapshot or use MongoDB Database
-   Tools. For example, run `mongodump --config=/private/dump.yml --archive=/private/before.gz --gzip`
-   with a protected config outside Git containing the source URI and database.
-   Save any local `uploads/products/` separately. Verify the backup by
-   restoring into an empty, isolated cluster with
-   `mongorestore --config=/private/restore.yml --archive=/private/before.gz --gzip`.
-   Use a separate destination config. Check counts, indexes and a sample image.
-3. In a private Bash session, enter the **copy's** connection string, exact
-   database name and existing admin email. Include the database in the URI
-   path. Render uses `commerceiq_demo`. Check the host as well as the name.
-   This command ignores the application's .env file.
-
-   ```bash
-   read -rs -p 'Migration URI: ' MIGRATION_URI
-   echo
-   read -r -p 'Database name: ' MIGRATION_DB
-   read -r -p 'Existing admin email: ' MIGRATION_ADMIN_EMAIL
-   export MIGRATION_URI MIGRATION_DB MIGRATION_ADMIN_EMAIL
-   npm run db:migrate -- --dry-run
-   ```
-
-4. Compare product and sale counts with the backup. Stop on any unexpected
-   data or missing product links. Only the selected admin becomes Super Admin.
-   If extra legacy admins exist, review them first. Apply refuses them unless
-   you explicitly append `--disable-others`. That option keeps their logins
-   disabled as separate shopkeepers with placeholder names and no inventory.
-5. After review, run `npm run db:migrate -- --apply` on the copy. The script
-   creates a shop/SKU index, then assigns every legacy product (including
-   archived items) and sale to **CommerceIQ Demo** in a transaction.
-   It checks counts, sale links, email and password hash before dropping
-   the old global SKU index. Stock, images and sale details stay in place.
-   Repeat the dry run and check that both unassigned counts are zero.
-   Run `unset MIGRATION_URI MIGRATION_DB MIGRATION_ADMIN_EMAIL`.
-6. Verify the old login, stock, photos, forecasts and sales against the copy.
-   Register two test shops and check that they start empty and can reuse a
-   SKU. Disable one and check that only its sessions end. Repeat the backup
-   and migration on the intended database **only with explicit approval**.
-   Never run demo seeds against live data. Start v1.4 using the settings
-   below and check the original account before reopening traffic.
-
-**Recovery.** Keep writes stopped if a step fails. The same owner can rerun
-the script after a dry run to finish an interrupted index change. Index
-changes occur outside the transaction. For unexpected data, restore the
-verified backup and matching files to a clean environment and run v1.3
-against that restored database only. If v1.4 has accepted new writes,
-preserve them separately and reconcile them before switching databases.
-Never point v1.3 at a multi-shop database.
+One Express service serves React, the API and Socket.IO over the same HTTPS
+origin. The steps below are for a **separate demo**. Leave the live service
+and its credentials unchanged. See [legacy upgrades](#upgrade-from-v13)
+only for a database that predates independent shops.
 
 ## 1. Prepare a separate Atlas demo
 
@@ -128,7 +65,7 @@ Create the Super Admin before sharing the URL.
 
 When ready to deploy, connect the repository using **New → Blueprint** and
 review [render.yaml](../render.yaml), or use **New → Web Service** with the
-same settings. Select the branch containing v1.4. Creating a service starts
+same settings. Select the branch containing v1.4.1. Creating a service starts
 its first deployment. If Atlas blocks the initial connection, finish the
 outbound IP allowlist step and retry a manual deploy.
 
@@ -163,9 +100,13 @@ as public files. A missing build or unsafe JWT secret prevents startup.
   the photo still loads. Test replacement and removal. An unauthenticated
   image request must return 401.
 - Confirm the proxy appends the real client IP as the last forwarded address.
-  Only Render mode trusts one hop. Verify the five-attempt login limit from
+  Only Render mode trusts one hop. Verify login and signup limits from
   separate networks. No cross-origin API access is enabled. Socket clients
   still need a valid account JWT even if their request omits the Origin header.
+
+- With test accounts, register a second shop and check that it starts empty.
+  Confirm only the Super Admin sees **User Management**. Test disabling
+  and reactivating a shopkeeper. Check light and dark modes after reload.
 
 ## Free-tier limits
 
@@ -183,3 +124,61 @@ as public files. A missing build or unsafe JWT secret prevents startup.
 - Keep the demo small. Check free usage limits before sharing the link.
   If required network access or capacity is unavailable, use the local demo
   instead of opening Atlas to all IPs or purchasing upgrades.
+
+## Upgrade from v1.3
+
+This section is only for an old single-shop database. Skip it for a new
+database or one already using independent shops. The script has been
+tested on isolated local data.
+
+1. Run `npm ci --include=dev --include=optional`. Use a transaction-capable
+   replica set. Rehearse the upgrade on a private restored copy first.
+   Keep the old app offline during the real upgrade, including workers,
+   seed commands and automatic deploys. v1.3 has no shop filters.
+2. With writes stopped, take a database snapshot or use MongoDB Database
+   Tools. For example, run `mongodump --config=/private/dump.yml --archive=/private/before.gz --gzip`
+   with a protected config outside Git containing the source URI and database.
+   Save any local `uploads/products/` separately. Verify the backup by
+   restoring into an empty, isolated cluster with
+   `mongorestore --config=/private/restore.yml --archive=/private/before.gz --gzip`.
+   Use a separate destination config. Check counts, indexes and a sample image.
+3. In a private Bash session, enter the **copy's** connection string, exact
+   database name and existing admin email. Include the database in the URI
+   path. Render uses `commerceiq_demo`. Check the host as well as the name.
+   This command ignores the application's .env file.
+
+   ```bash
+   read -rs -p 'Migration URI: ' MIGRATION_URI
+   echo
+   read -r -p 'Database name: ' MIGRATION_DB
+   read -r -p 'Existing admin email: ' MIGRATION_ADMIN_EMAIL
+   export MIGRATION_URI MIGRATION_DB MIGRATION_ADMIN_EMAIL
+   npm run db:migrate -- --dry-run
+   ```
+
+4. Compare product and sale counts with the backup. Stop on any unexpected
+   data or missing product links. Only the selected admin becomes Super Admin.
+   If extra legacy admins exist, review them first. Apply refuses them unless
+   you explicitly append `--disable-others`. That option keeps their logins
+   disabled as separate shopkeepers with placeholder names and no inventory.
+5. After review, run `npm run db:migrate -- --apply` on the copy. The script
+   creates a shop/SKU index, then assigns every legacy product (including
+   archived items) and sale to **CommerceIQ Demo** in a transaction.
+   It checks counts, sale links, email and password hash before dropping
+   the old global SKU index. Stock, images and sale details stay in place.
+   Repeat the dry run and check that both unassigned counts are zero.
+   Run `unset MIGRATION_URI MIGRATION_DB MIGRATION_ADMIN_EMAIL`.
+6. Verify the old login, stock, photos, forecasts and sales against the copy.
+   Register two test shops and check that they start empty and can reuse a
+   SKU. Disable one and check that only its sessions end. Repeat the backup
+   and migration on the intended database **only with explicit approval**.
+   Never run demo seeds against live data. Start v1.4.1 using the settings
+   above and check the original account before reopening traffic.
+
+**Recovery.** Keep writes stopped if a step fails. The same owner can rerun
+the script after a dry run to finish an interrupted index change. Index
+changes occur outside the transaction. For unexpected data, restore the
+verified backup and matching files to a clean environment and run v1.3
+against that restored database only. If v1.4.1 has accepted new writes,
+preserve them separately and reconcile them before switching databases.
+Never point v1.3 at a multi-shop database.

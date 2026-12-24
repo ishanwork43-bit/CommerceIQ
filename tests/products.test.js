@@ -99,7 +99,7 @@ test('write routes reject missing and invalid authorization', async () => {
   });
 });
 
-test('admin can create and update a product, and duplicate SKUs return 409', async () => {
+test('Super Admin can create and update a product, and duplicate SKUs return 409', async () => {
   const fixture = createFixture();
   await withServer(fixture.app, async base => {
     const token = await login(base);
@@ -175,7 +175,7 @@ test('archive keeps the product but hides it from reads, forecasts and edits', a
   });
 });
 
-test('admin can delete a product that has no sales', async () => {
+test('Super Admin can archive a product that has no sales', async () => {
   await withServer(createFixture().app, async base => {
     const token = await login(base);
     const created = await request(base, '/api/v1/products', { method: 'POST', token, body: validProduct });

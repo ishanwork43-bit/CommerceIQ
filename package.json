@@ -1,9 +1,9 @@
 {
   "name": "commerceiq",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.4.1",
   "type": "module",
-  "description": "University-first inventory forecasting project",
+  "description": "Inventory management and seven-day demand forecasting for independent shops",
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "api:dev": "node --watch server/index.js",

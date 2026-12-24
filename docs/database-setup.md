@@ -1,23 +1,25 @@
-# MongoDB setup
+# CommerceIQ v1.4.1 local database
 
-The Express API reads and writes MongoDB through Mongoose. The original Phase 1 browser app still uses LocalStorage.
+Use a development database. Sales need a replica set because stock and
+sales history are saved in one transaction. Phase 1 only needs a browser
+and the local static server.
 
-## New database setup
-
-For a v1.3 database, follow the [upgrade guide](deployment.md#upgrade-from-v13)
-first. The seed only adds data to the Super Admin’s shop.
-
-1. Use a MongoDB replica set or Atlas cluster for sales. A standalone server cannot run transactions.
-2. If you have no private `.env` yet, run `cp .env.example .env` in the project root.
-3. Replace `MONGODB_URI` in `.env` with the actual local/Atlas connection string.
-4. Run `npm ci` and follow [admin setup](auth-and-crud.md) for inventory access.
-5. Run `npm run db:seed` to add synthetic sample records (idempotent).
-6. Run `npm run api:dev` to start the database-backed API.
-7. Check `http://localhost:4000/api/v1/health`, then use the [login token](api.md#access-and-login-limits) to test products and forecasts.
-
-For Atlas, create a database user and enable network access for your development IP. Use the connection string from Connect > Drivers. Never share your database credentials or the full URI, and never commit `.env`.
-
-The seed creates demo records without overwriting existing product stocks. MongoDB reads need a live connection; passing unit tests alone does not prove the database is running.
+1. Start the [local replica set](#optional-local-replica-set) or use a separate
+   Atlas test cluster with access restricted to your development IP.
+2. Install dependencies with `npm ci --include=optional`. If no private
+   configuration exists, copy `.env.example` to `.env` at the repository root.
+3. Check `MONGODB_URI`. The example uses `commerceiq` on the local `rs0` replica set.
+   Keep an existing private signing key. For a fresh setup, generate a random
+   value for `JWT_SECRET` with `openssl rand -hex 32` in a private terminal.
+   Never share the URI, signing key or passwords.
+4. On an empty database, [create the Super Admin](auth-and-crud.md).
+   Only legacy single-shop databases need the [upgrade guide](deployment.md#upgrade-from-v13).
+5. Optionally run `npm run db:seed` once for demo products and sales. Running
+   it again preserves existing stock and skips existing sample sales. Their
+   original dates eventually fall outside the forecast window.
+6. [Start the app](../README.md#run-locally) and check
+   <http://localhost:4000/api/v1/health>. If you change `API_PORT`, also
+   export it in the terminal running Vite.
 
 ## Optional local replica set
 

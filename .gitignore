@@ -7,3 +7,11 @@ coverage/
 dist/
 *.log
 /uploads/
+*.swp
+*.swo
+*~
+*.tmp
+*.postman_environment.json
+*.patch
+*.orig
+*.rej

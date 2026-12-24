@@ -26,8 +26,7 @@ export function clearState() {
 }
 
 export function sampleState() {
-  // Example dates are relative to today so the 7-day forecast stays useful.
-  // Current stock is the stock remaining AFTER the example historic sales.
+  // Demo stock already reflects these sales. Dates are relative to today.
   return {
     products: [
       { id: 'p-1', sku: 'MOU-001', name: 'Wireless Mouse', stock: 10, leadTimeDays: 4, safetyStock: 3 },

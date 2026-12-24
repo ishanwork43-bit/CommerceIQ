@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { request } from './api.js';
 import { Brand, Icon } from './Icon.jsx';
 import ThemeToggle from './ThemeToggle.jsx';

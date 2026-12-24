@@ -1,5 +1,4 @@
-// The functions in this file do not touch the DOM or browser storage.
-// That makes the important university algorithm easy to test and explain.
+// Both phases use the same calendar window and reorder calculation.
 
 export const FORECAST_DAYS = 7;
 

@@ -1,13 +1,14 @@
-# CommerceIQ v1.4 API
+# CommerceIQ v1.4.1 API
 
-Run `npm ci`, follow [database setup](database-setup.md) and [admin setup](auth-and-crud.md),
-then start the API with `npm run api:dev`. The default base URL is `http://localhost:4000`.
-Sales require a MongoDB replica set or a transaction-capable Atlas cluster.
+[Run locally](../README.md#run-locally) with a MongoDB replica set. The default
+API address is `http://localhost:4000`. For the live site, use
+<https://commerceiq-xhm9.onrender.com>. Use the [isolated demo](#postman-demo)
+for collection runs.
 
 ## Access and login limits
 
 Public routes are `GET /api/v1/health`, `POST /api/v1/auth/login` and
-`POST /api/v1/auth/register`. Send [login JSON](auth-and-crud.md) with email and
+`POST /api/v1/auth/register`. Send [login JSON](auth-and-crud.md#shopkeeper-signup-and-sign-in) with email and
 password. A successful login returns `accessToken`, `tokenType` (Bearer),
 `expiresIn` (3600 seconds), `role` and `shopName`.
 
@@ -38,6 +39,8 @@ behind a shared network or reverse proxy can share a limit.
 | 503 | Authentication is not configured |
 
 ## Registration and user management
+
+The React signup form creates a shopkeeper. The Super Admin’s **User Management** tab uses the two users routes below.
 
 - `POST /api/v1/auth/register` accepts exactly five JSON strings. Send
   `ownerName` (1–80 characters), `shopName` (1–100), `email` (up to 254),
@@ -213,7 +216,11 @@ the stock change rolls back. Each successful POST records a separate sale.
 
 ## Products and inventory
 
-See the [product routes](auth-and-crud.md) for request examples.
+See the [product examples](auth-and-crud.md#product-examples).
+`POST /api/v1/products` requires all five fields and returns 201. Use a name
+of 1–60 characters, a SKU of 2–24 letters, digits or hyphens, non-negative
+whole numbers for stock and safety stock, and 1–365 days for lead time.
+SKU matching ignores case. A duplicate in the same shop returns 409.
 Product creation accepts initial stock. To adjust stock with `PATCH /api/v1/products/:id`,
 send both the count just read and the desired count, e.g. `{"expectedStock":7,"stock":12}`.
 If the count has changed, the entire edit fails with 409. Read the product again
@@ -230,7 +237,8 @@ Also available at `GET /api/v1/inventory/forecast`. An optional
 unknown or archived ID returns 404.
 
 The response includes `source`, `forecastDays` and `items`. Each item includes
-productId, name, stock, unitsSold, averageDailyDemand, reorderPoint and needsReorder.
+`productId`, `name`, `stock`, `hasImage`, `unitsSold`, `averageDailyDemand`,
+`reorderPoint` and `needsReorder`.
 The calculation counts today and the six preceding calendar days. Older sales
 still reduce stock. To see the forecast change, use today's date in the POST
 example and request the forecast again.
@@ -241,9 +249,10 @@ example and request the forecast again.
 
 - `npm test` runs offline tests with injected data and Mongoose validation.
 - `npm run test:mongo` uses a running local replica set on `127.0.0.1:27017`.
-  It creates and drops a uniquely named test database, ignoring `.env`.
+  It uses temporary databases and ignores `.env`.
   It checks login, account removal, product queries and pagination, concurrent
-  purchases, stale edits, forecast dates, archival and rollback. The rollback test deliberately triggers a database failure and logs a generic error.
+  purchases, stale edits, forecasts, archival, rollback, shop isolation,
+  image persistence, status changes, socket delivery and migration. The rollback test deliberately triggers a database failure and logs a generic error.
 
 ## Live inventory updates
 
@@ -311,12 +320,12 @@ creates its own Demo Mouse. The regular dashboard on port 4000 uses separate dat
    Select the newly imported **CommerceIQ local …** environment.
    It supplies `baseUrl`, `email` and `password`. Keep the file private.
    Do not share, sync or export the values or save response examples.
-3. Open **Collections → CommerceIQ v1.0 inventory demo → … → Run collection**.
+3. Open **Collections → CommerceIQ v1.4.1 inventory demo → … → Run collection**.
    Select **Run manually**, confirm the matching environment and
    `http://127.0.0.1:4001`, select all 12 in their original order, set
    **Iterations** to **1** and leave the data file empty. Leave **Keep variable
    values** and **Persist responses** off where available. Click **Run CommerceIQ
-   v1.0 inventory demo**.
+   v1.4.1 inventory demo**.
 4. Check for **12 requests, 18 passed assertions, zero failures or skips**.
    Skips indicate a missing environment or unsafe URL. A new API session needs
    its newly generated environment. Login is limited to five attempts in 15 minutes.

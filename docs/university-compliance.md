@@ -1,10 +1,13 @@
-# University compliance tracker
+# CommerceIQ v1.4.1 university checklist
 
-**Sources reviewed:** Back-End Engineering (24CAI0303) rubric, 10 Aug 2026, two pages; project ideas PDF, Project #25 on pages 16–17. CA and final assessment scoring come from the rubric, while technology coverage comes from the syllabus/project ideas. These are different documents.
+The repository records the Back End Engineering (24CAI0303) rubric dated
+10 August 2026 and Project #25 on pages 16–17 of the project ideas PDF.
+This checklist uses those recorded requirements. Keep the original documents
+for faculty confirmation.
 
 ## Official scoring (100 marks)
 
-| Assessment | Area | Marks | Evidence to build |
+| Assessment | Area | Marks | Evidence to show |
 | --- | --- | ---: | --- |
 | CA1 | Functionality and robustness | 10 | Working demo, validation, error handling |
 | CA1 | Code quality and technical depth | 5 | Small, readable modules |
@@ -12,9 +15,9 @@
 | CA1 | Presentation/deployment/usability | 5 | Usable demo and runnable instructions |
 | CA2 | Same four categories | 25 | Progress through backend/API implementation |
 | Final repository | Backend functionality and APIs | 10 | Working Express REST API and complete flows |
-| Final repository | Architecture, database, security | 5 | MongoDB/Mongoose, validation, JWT, bcrypt |
+| Final repository | Architecture, database, security | 5 | Mongoose, validation, JWT, bcrypt and shop checks |
 | Final repository | Git/docs/testing | 5 | Postman, tests, Git history, docs |
-| Final repository | Robustness/deployment | 5 | Centralized errors, health/setup, Docker if relevant |
+| Final repository | Robustness/deployment | 5 | Centralized errors, health check and Render setup |
 | Viva | Technical understanding | 5 | Explain Node, Express, Mongo, middleware, async, auth |
 | Viva | Demo and explanation | 10 | Demonstrate end-to-end workflows |
 | Viva | Design and problem solving | 5 | Defend algorithms, schema, security, edge cases |
@@ -28,11 +31,11 @@ Other notice details: at least 75% attendance for final evaluation; regular GitH
 
 | Requirement | Current state | Evidence |
 | --- | --- | --- |
-| Vanilla JS sales entry | Implemented | phase-1/index.html, js/app.js |
-| Browser LocalStorage | Implemented | js/storage.js |
-| Moving-average forecast | Implemented | js/forecast.js, tests |
-| Reorder-point formula | Implemented | js/forecast.js, tests |
-| DOM reorder warnings | Implemented | js/app.js |
+| Vanilla JS sales entry | Implemented | phase-1/index.html, phase-1/js/app.js |
+| Browser LocalStorage | Implemented | phase-1/js/storage.js |
+| Moving-average forecast | Implemented | phase-1/js/forecast.js, tests/forecast.test.js |
+| Reorder-point formula | Implemented | phase-1/js/forecast.js, tests/forecast.test.js |
+| DOM reorder warnings | Implemented | phase-1/js/app.js |
 | React dashboard and controlled sales entry | Implemented | client/src/main.jsx, client/src/InventoryDialog.jsx |
 | Context-based reorder alerts | Implemented | client/src/InventoryContext.jsx, client/src/Overview.jsx |
 | Express forecast endpoint | Implemented and tested on a local replica set | server/app.js, tests/sales.mongo.js |
@@ -40,131 +43,58 @@ Other notice details: at least 75% attendance for final evaluation; regular GitH
 | JWT auth | Required for inventory reads and writes. Checks active account, role, token version and shop. | server/auth.js, server/app.js, tests/auth.test.js, tests/sales.mongo.js |
 | Multer upload | Implemented with Sharp validation and shop access | server/productImages.js, client/src/ProductPhoto.jsx, tests/images.test.js |
 
-## v0.6 robustness evidence
+## Additional implementation evidence
 
-- [x] Public health, login and registration routes. Both forecast URLs, products and sales require JWTs.
-- [x] Five login attempts per IP per rolling 15 minutes with HTTP 429 on excess attempts.
-      The bounded in-memory limiter applies to one server process (`server/loginLimiter.js`).
-- [x] Tests for missing, invalid and expired tokens, permission checks and safe error
-      messages (`tests/auth.test.js`).
-- [x] Login and account revocation tested against an isolated local MongoDB replica
-      set (`tests/sales.mongo.js`).
+| Area | What to show | Source and tests |
+| --- | --- | --- |
+| Public signup | A new shop starts empty. The server assigns the shopkeeper role and rejects duplicate emails. | server/accounts.js, tests/shops.mongo.js |
+| Super Admin | Search and page through shopkeepers, then disable and reactivate one. Existing tokens stay revoked. | client/src/UserManagement.jsx, server/auth.js, tests/shops.mongo.js |
+| Shop isolation | Same SKU in two shops, separate photos, inventory, sales, forecasts and socket rooms | server/productStore.js, server/realtime.js, tests/shops.mongo.js |
+| Reliability | Sales roll back on failure. Concurrent purchases cannot oversell. Stale adjustments fail. | server/inventoryRepository.js, tests/sales.mongo.js |
+| API protection | Separate five-attempt login and signup limits per IP per 15 minutes, safe errors and JWT checks | server/loginLimiter.js, tests/auth.test.js, tests/api.test.js |
+| Product listing | Search, stock filters and stable sorting before MongoDB pagination | server/productRoutes.js, server/productStore.js, tests/sales.mongo.js |
+| Uploads | File size, format, dimensions, metadata removal, secure reads and cleanup | tests/images.test.js, tests/sales.mongo.js |
+| Live updates | EventEmitter after successful writes, Socket.IO authentication, alert transitions and duplicate suppression | server/inventoryEvents.js, tests/realtime.test.js, client/tests/realtime.test.js |
+| Interface | Responsive navigation, controlled sales form, remaining stock, reset filters and saved theme | client/src/InventoryDialog.jsx, client/src/Products.jsx, client/src/ThemeToggle.jsx |
 
-## v0.7 product listing evidence
+## Verification
 
-This extension demonstrates API validation, MongoDB queries and testing.
+**Local v1.4.1 checks**
 
-- [x] JWT-protected product listing with validated pagination, name or SKU search,
-      inventory status and sorting (`server/productRoutes.js`, `tests/api.test.js`).
-- [x] MongoDB `skip()` and `limit()` with matching record counts and stable ordering
-      (`server/productStore.js`).
-- [x] Combined queries, archived products, empty pages and unpaginated forecasts
-      checked on a local replica set (`tests/sales.mongo.js`).
+- [x] 57 backend and Phase 1 tests, 10 client tests and 15 local MongoDB
+      integration tests passed. The production build passed.
+- [x] The migration test preserved credentials, photos, inventory and sales,
+      rejected a missing product link and repeated the migration safely.
+- [x] Chromium checks covered Phase 1 storage and sales, signup, login, shop
+      access, status changes, photo uploads, sales, forecasts, live alerts,
+      restocking, light and dark themes, and desktop and mobile widths.
+- [x] An HTTP runner replayed the [Postman collection](CommerceIQ.postman_collection.json)
+      against the [isolated API](api.md#postman-demo). All 12 requests and
+      18 assertions passed. This run did not use Postman Desktop.
 
-## v0.8 React evidence
+**Student-confirmed evidence**
 
-- [x] Login, product management, sales entry, filtering, pagination, forecast
-      recommendations and logout tested in Chromium against a local test database.
-- [x] Responsive dashboard and sidebar share alerts from the complete forecast.
-      Product search leaves the seven-day totals unchanged.
-- [x] Client tests cover API requests and inventory calculations
-      (`npm run test:client`). Vite builds the client with `npm run build`.
-
-For a viva demo, record a sale dated today and compare stock, units sold and
-the reorder point. Restock above that point and check the shared alert count.
-
-## v0.9 product image evidence
-
-- [x] Shop-scoped reads, uploads, replacement and removal. Multer
-      limits the file size and Sharp validates the pixels and removes metadata.
-- [x] Desktop and mobile previews, thumbnails and fallback icons verified
-      in Chromium with an isolated local database.
-- [x] Automated checks cover malformed uploads, file and pixel limits, access
-      control, failed updates and concurrent replacement. Archival cleanup
-      runs against a local MongoDB replica set in `tests/sales.mongo.js`.
-
-## Faculty confirmation required
-
-- Approval for CommerceIQ as an extended implementation of Project #25.
-- Individual vs group submission.
-- Actual CA dates and milestones.
-- Whether every advanced syllabus topic is compulsory for the project.
-
-Do not describe not-started items as implemented in demos or your resume.
-
-## v1.0 compliance audit and security review
-
-Project #25 retains the Phase 1 algorithm and the React, Express, MongoDB,
-JWT and upload evidence above. Live delivery extends the syllabus coverage.
-The rubric does not assign Socket.IO a separate mark.
-
-- [x] Backend and architecture — post-commit events, threshold crossings and
-      rollback checks in `server/inventoryEvents.js`, `server/forecast.js`,
-      `tests/realtime.test.js` and `tests/sales.mongo.js`.
-- [x] Security — REST and sockets share signature, issuer, audience and expiry
-      checks. Test missing, forged and expired tokens, role changes, deleted
-      accounts and failed account lookups. Only active sessions in the same shop receive events.
-      No credentials, image paths or full sale records are broadcast. Socket
-      input is capped at 20 KiB and no client write handlers are registered.
-- [x] Usability — two Chromium sessions demonstrated sale, alert and restock.
-      `client/tests/realtime.test.js` covers reconnect, duplicate IDs and cleanup.
-- [x] API documentation and tests — [Postman collection](CommerceIQ.postman_collection.json),
-      [demo steps](api.md#postman-demo) and automated HTTP and socket tests.
-      The earlier local HTTP replay was separate from the Desktop run below.
-- [ ] Student evidence still required for Git contribution, presentation and
-      faculty decisions above. The live deployment is recorded under v1.3.
-
-Security review scope is local application behavior and dependency advisories.
-Logout disconnects the browser and clears its in-memory JWT. A copied token
-remains usable until expiry while the account retains access. Use HTTPS/WSS
-outside local development. No penetration test is claimed.
-
-## v1.1 verification and pending evidence
-
-- [x] **Postman Desktop** — the student confirmed 12 requests executed,
-      18/18 assertions passed and zero failures. The collection covers login,
-      a missing token, a sale at the reorder point, overselling, restocking
-      and archival. See the [expected responses](api.md#postman-demo).
-- [x] [Application screenshots](screenshots/) show both phases using synthetic
-      data. They document the UI separately from the Postman result.
-- [ ] Personal contribution and viva evidence remain with the student.
-      See the [learning log](learning-log.md) and [requirements](requirements.md).
-- [ ] Faculty decisions listed above and complete course syllabus coverage
-      remain unverified.
-
-## v1.3 live deployment
-
-The student verified these checks on the [live Render site](https://commerceiq-xhm9.onrender.com).
-
-- [x] CommerceIQ deployed successfully on Render and connected to MongoDB Atlas.
-- [x] Admin login worked on a mobile device.
-- [x] The dashboard retrieved and displayed product images.
-- [x] Sales forecasts and reorder alerts appeared in the dashboard.
-- [x] Stock changes appeared in other sessions without a manual refresh.
-
-The [deployment guide](deployment.md) separates these checks from local tests.
-
-## v1.4 local verification
-
-Multi-shop support extends Project #25. The earlier Postman and live results
-above cover their original releases.
-
-- [x] Registration, validation, duplicate email checks and rate limiting.
-- [x] Two shops reused a SKU while products, images, sales, forecasts and
-      Socket.IO updates stayed separate. Super Admin access checks, disabling
-      and reactivation passed. See [integration tests](../tests/shops.mongo.js).
-- [x] A local migration preserved the selected login hash, stock, image data
-      and sales. The script rejected an orphan sale and ran twice safely.
-- [x] Local Chromium checks covered desktop and mobile widths, signup,
-      sign-in, account search, disabling, reactivation and inventory access.
-- [ ] Live v1.4 migration and deployment remain unverified.
-      See the [upgrade guide](deployment.md#upgrade-from-v13).
+- [x] The student reports [v1.4.1 deployed on Render](https://commerceiq-xhm9.onrender.com).
+      The public homepage and health URL returned HTTP 200 during the audit.
+      Signed-in checks in this audit used a local test database.
+- [x] Earlier live checks covered Atlas, mobile sign-in, photo retrieval,
+      forecasts, reorder alerts and stock synchronization across sessions.
+- [x] Earlier Postman Desktop run — 12 requests, 18/18 assertions, zero failures.
+- [x] [Current and Phase 1 screenshots](screenshots/) use synthetic data.
+      The [earlier screenshot set](https://github.com/ishanwork43-bit/CommerceIQ/tree/5da1a75e5a49c46280fca714415339e0e5db6edd/docs/screenshots)
+      remains in Git history.
 
 ## Final submission checklist
 
-- [ ] Confirm the submission format, deadline and any open faculty questions.
-- [ ] Include the GitHub repository link and live URL. Keep credentials private.
-- [ ] Have the Phase 1 demo, React screenshots and Postman Desktop results ready.
-- [ ] Prepare a worked example of the seven-day forecast and reorder point.
-- [ ] Be ready to show how a sale updates stock and sends a live alert.
-- [ ] Explain your own contribution using actual changes and Git history.
+- [ ] Confirm eligibility, individual or group submission, project approval,
+      CA dates, deadline, required format and any extra syllabus topics with faculty.
+- [ ] Include the repository and live links. Keep secrets and test environments private.
+- [ ] Prepare the original Postman Desktop result and both phase demonstrations.
+- [ ] Calculate the [worked example](../README.md#forecast-example) by hand.
+      Demonstrate a sale, the resulting alert and a restock in two sessions.
+- [ ] Explain one personal change and its test using genuine commits and
+      [your own notes](learning-log.md).
+
+The [project scope](requirements.md) separates Project #25 from additional
+course topics. This checklist does not establish faculty approval or full
+syllabus coverage.

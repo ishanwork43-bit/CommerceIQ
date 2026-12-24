@@ -26,7 +26,7 @@ try {
   const legacyIndex = (await Product.listIndexes()).some(index => index.name === 'sku_1');
   if (legacyIndex || await User.exists({ role: 'admin' }) ||
       await Product.exists({ shopId: null }) || await SaleRecord.exists({ shopId: null })) {
-    console.error('Complete the v1.4 migration before starting the server.');
+    console.error('Complete the multi-shop migration before starting the server.');
     await mongoose.disconnect();
     process.exit(1);
   }

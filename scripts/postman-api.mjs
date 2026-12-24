@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { createApp } from '../server/app.js';
-import { products, sales } from '../server/demoData.js';
+import { sampleState } from '../phase-1/js/storage.js';
 import Product from '../server/models/Product.js';
 import SaleRecord from '../server/models/SaleRecord.js';
 import User from '../server/models/User.js';
@@ -22,6 +22,7 @@ let readyToSeed = false;
 async function seed() {
   await Promise.all([Product.createIndexes(), SaleRecord.createIndexes(), User.createIndexes()]);
   const admin = await User.create({ email, ownerName: 'Test owner', shopName: 'Test shop', passwordHash: await bcrypt.hash(password, 12), role: 'superadmin' });
+  const { products, sales } = sampleState();
   const ids = new Map();
   for (const { id, ...product } of products) {
     const saved = await Product.create({ ...product, shopId: admin._id });

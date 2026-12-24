@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "CommerceIQ v1.0 inventory demo",
+    "name": "CommerceIQ v1.4.1 inventory demo",
     "description": "Start npm run postman:api, import its temporary environment and run all 12 requests in order on loopback.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },

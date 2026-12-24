@@ -1,4 +1,3 @@
-import React from 'react';
 import { ProductPhoto } from './ProductPhoto.jsx';
 import { Icon } from './Icon.jsx';
 import { useInventory } from './InventoryContext.jsx';

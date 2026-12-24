@@ -10,6 +10,12 @@ const restockProduct = document.querySelector('#restock-product');
 const saleDate = document.querySelector('#sale-date');
 const message = document.querySelector('#message');
 
+function setFormsDisabled(disabled) {
+  for (const form of [productForm, saleForm, restockForm]) {
+    form.querySelector('button[type="submit"]').disabled = disabled;
+  }
+}
+
 let state;
 try {
   state = loadState();
@@ -17,9 +23,7 @@ try {
   // Do not silently overwrite browser data if an old value is corrupted.
   state = null;
   showMessage(error.message, true);
-  productForm.querySelector('button[type="submit"]').disabled = true;
-  saleForm.querySelector('button[type="submit"]').disabled = true;
-  restockForm.querySelector('button[type="submit"]').disabled = true;
+  setFormsDisabled(true);
 }
 
 saleDate.max = dayKey(new Date());
@@ -149,7 +153,6 @@ saleForm.addEventListener('submit', event => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > dayKey(new Date())) {
       throw new Error('Choose a valid sale date that is not in the future.');
     }
-    // In Phase 2 this check and update must be atomic on the server.
     if (quantity > product.stock) {
       throw new Error(`Only ${product.stock} units left. This sale would oversell the product.`);
     }
@@ -199,9 +202,7 @@ document.querySelector('#load-demo').addEventListener('click', () => {
   if (state?.products.length && !confirm('Replace your current products and sales with synthetic sample data?')) return;
   state = sampleState();
   saveState(state);
-  productForm.querySelector('button[type="submit"]').disabled = false;
-  saleForm.querySelector('button[type="submit"]').disabled = false;
-  restockForm.querySelector('button[type="submit"]').disabled = false;
+  setFormsDisabled(false);
   render();
   showMessage('Sample data loaded. Try finding which products need a reorder.');
 });
@@ -210,9 +211,7 @@ document.querySelector('#clear-data').addEventListener('click', () => {
   if (!confirm('Delete the products and sales stored by this browser demo?')) return;
   clearState();
   state = { products: [], sales: [] };
-  productForm.querySelector('button[type="submit"]').disabled = false;
-  saleForm.querySelector('button[type="submit"]').disabled = false;
-  restockForm.querySelector('button[type="submit"]').disabled = false;
+  setFormsDisabled(false);
   render();
   showMessage('Browser demo data cleared.');
 });

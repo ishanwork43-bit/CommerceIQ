@@ -217,8 +217,7 @@ dialog fieldset { min-width: 0; border: none; padding: 22px 0 0; display: grid; 
 dialog .actions { justify-content: flex-end; margin-top: 26px; }
 dialog .error { margin-top: 15px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.notice { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--navy); color: white; box-shadow: 0 4px 22px #102b3d25; border-radius: 8px; padding: 14px 22px; white-space: nowrap; }
-.notice { max-width: 94vw; white-space: normal; overflow-wrap: anywhere; }
+.notice { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--navy); color: white; box-shadow: 0 4px 22px #102b3d25; border-radius: 8px; padding: 14px 22px; max-width: 94vw; overflow-wrap: anywhere; }
 .notice svg { color: #89e0b5; }
 
 @media (max-width: 1190px) {
@@ -260,8 +259,8 @@ dialog .error { margin-top: 15px; }
   .workspace { gap: 16px; padding: 23px 16px; }
   .account .icon { width: 42px; }
   h1 { font-size: 26px; }
-  nav { justify-content: space-between; gap: 3px; }
-  nav button { padding: 0 9px; gap: 6px; }
+  nav { justify-content: space-between; gap: 3px; flex-wrap: wrap; }
+  nav button { padding: 0 9px; gap: 6px; white-space: normal; min-width: 0; }
   aside { padding: 14px 16px 0; }
   table, tbody, tr, td { display: block; }
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -344,8 +343,6 @@ dialog .error { margin-top: 15px; }
 .account strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 800px) {
-  nav { flex-wrap: wrap; }
-  nav button { white-space: normal; min-width: 0; }
   .user-stats { gap: 8px; }
   .user-stats .stat { padding: 12px 8px; }
   .user-stats strong { margin-right: 0; }

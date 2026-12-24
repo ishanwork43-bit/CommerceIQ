@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { request } from './api.js';
 import { InventoryContext, useInventory, useInventorySync, useLoad } from './InventoryContext.jsx';
