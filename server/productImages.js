@@ -88,7 +88,7 @@ async function saveLocalImage(id, bytes, directory, store) {
   }
 }
 
-export function addImageRoutes(router, { store, adminOnly, storeInMongo, imageDirectory = uploads }) {
+export function addImageRoutes(router, { storeInMongo, imageDirectory = uploads }) {
   const path = '/:id/image';
 
   function checkId(req, res, next) {
@@ -99,7 +99,7 @@ export function addImageRoutes(router, { store, adminOnly, storeInMongo, imageDi
   }
 
   router.get(path, checkId, async (req, res) => {
-    const product = await store.findImage(req.params.id);
+    const product = await req.products.findImage(req.params.id);
     res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
     if (product?.imageData) return res.type('image/webp').send(product.imageData);
     const filename = imagePath(product, imageDirectory);
@@ -116,7 +116,7 @@ export function addImageRoutes(router, { store, adminOnly, storeInMongo, imageDi
     }
   });
 
-  router.put(path, adminOnly, checkId, receiveImage, async (req, res) => {
+  router.put(path, checkId, receiveImage, async (req, res) => {
     const bytes = await processImage(req.file).catch(() => null);
     if (!bytes) {
       return res.status(415).json({ error: 'Use a valid JPEG, PNG or WebP up to 6000 px per side and 24 megapixels.' });
@@ -126,16 +126,16 @@ export function addImageRoutes(router, { store, adminOnly, storeInMongo, imageDi
       return res.status(413).json({ error: 'Compressed image exceeds 256 KiB. Choose a smaller image.' });
     }
     const previous = storeInMongo
-      ? await store.setImage(req.params.id, null, bytes)
-      : await saveLocalImage(req.params.id.toLowerCase(), bytes, imageDirectory, store);
+      ? await req.products.setImage(req.params.id, null, bytes)
+      : await saveLocalImage(req.params.id.toLowerCase(), bytes, imageDirectory, req.products);
     if (!previous) return res.status(404).json({ error: 'Product not found.' });
     publishChange(req, 'product:updated', previous._id);
     await removeImage(previous, imageDirectory);
     return res.status(204).end();
   });
 
-  router.delete(path, adminOnly, checkId, async (req, res) => {
-    const previous = await store.setImage(req.params.id, null);
+  router.delete(path, checkId, async (req, res) => {
+    const previous = await req.products.setImage(req.params.id, null);
     if (!previous) return res.status(404).json({ error: 'Product not found.' });
     publishChange(req, 'product:updated', previous._id);
     await removeImage(previous, imageDirectory);

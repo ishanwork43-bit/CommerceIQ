@@ -2,7 +2,10 @@
 
 The Express API reads and writes MongoDB through Mongoose. The original Phase 1 browser app still uses LocalStorage.
 
-## Setup
+## New database setup
+
+For a v1.3 database, follow the [upgrade guide](deployment.md#upgrade-from-v13)
+first. The seed only adds data to the Super Admin’s shop.
 
 1. Use a MongoDB replica set or Atlas cluster for sales. A standalone server cannot run transactions.
 2. If you have no private `.env` yet, run `cp .env.example .env` in the project root.

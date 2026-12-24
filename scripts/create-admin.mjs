@@ -13,10 +13,11 @@ try {
   }
 
   await connectDatabase();
-  const exists = await User.exists({ email });
+  const exists = await User.exists({ $or: [{ email }, { role: { $in: ['admin', 'superadmin'] } }] });
   if (exists) throw new Error('An admin account with that email already exists.');
 
-  await User.create({ email, passwordHash: await bcrypt.hash(password, 12), role: 'admin' });
+  await User.create({ email, passwordHash: await bcrypt.hash(password, 12), role: 'superadmin',
+    ownerName: 'Super Admin', shopName: 'CommerceIQ Demo' });
   console.log('Admin created. Clear the temporary admin password from your environment.');
 } catch {
   console.error('Could not create admin. Check the database, bootstrap settings and existing accounts.');

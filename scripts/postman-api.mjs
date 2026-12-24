@@ -21,14 +21,14 @@ let readyToSeed = false;
 
 async function seed() {
   await Promise.all([Product.createIndexes(), SaleRecord.createIndexes(), User.createIndexes()]);
-  await User.create({ email, passwordHash: await bcrypt.hash(password, 12), role: 'admin' });
+  const admin = await User.create({ email, ownerName: 'Test owner', shopName: 'Test shop', passwordHash: await bcrypt.hash(password, 12), role: 'superadmin' });
   const ids = new Map();
   for (const { id, ...product } of products) {
-    const saved = await Product.create(product);
+    const saved = await Product.create({ ...product, shopId: admin._id });
     ids.set(id, saved._id);
   }
   await SaleRecord.insertMany(sales.map(({ productId, quantity, date }) => ({
-    product: ids.get(productId), quantity, date
+    shopId: admin._id, product: ids.get(productId), quantity, date
   })));
 }
 

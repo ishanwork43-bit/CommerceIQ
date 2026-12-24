@@ -9,7 +9,7 @@ import { createInventoryServer } from '../server/realtime.js';
 import { request } from './http.js';
 
 const jwtSecret = randomUUID();
-const admin = { id: '507f191e810c19729de86009', role: 'admin' };
+const admin = { id: '507f191e810c19729de86009', role: 'superadmin', active: true, tokenVersion: 0 };
 const token = createToken(admin, jwtSecret);
 const id = '507f191e810c19729de86001';
 
@@ -31,10 +31,10 @@ async function start(t, options = {}) {
   return { base, client, events: app.locals.inventoryEvents };
 }
 
-test('socket handshake rejects missing, malformed, forged, expired and non-admin credentials', { timeout: 5000 }, async t => {
+test('socket handshake rejects missing, malformed, forged, expired and unsupported credentials', { timeout: 5000 }, async t => {
   let user = admin;
   const { client } = await start(t, { findUser: async () => user });
-  const expired = jwt.sign({ role: 'admin' }, jwtSecret, {
+  const expired = jwt.sign({ role: 'superadmin', active: true, tokenVersion: 0 }, jwtSecret, {
     subject: admin.id, issuer: 'commerceiq', audience: 'commerceiq-api', expiresIn: -1
   });
   const reader = { ...admin, role: 'reader' };
@@ -93,7 +93,7 @@ test('deleted accounts disconnect before the next notification', { timeout: 5000
   socket.on('inventory:updated', () => count++);
   user = null;
   const disconnected = once(socket, 'disconnect');
-  events.emit('stock:updated', { productId: id });
+  events.emit('stock:updated', { productId: id }, admin.id);
   await disconnected;
   assert.equal(count, 0);
 });

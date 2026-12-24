@@ -21,14 +21,15 @@ const dbName = 'commerceiq_test_' + randomUUID();
 const jwtSecret = randomUUID();
 const imageDirectory = join(process.cwd(), 'uploads', dbName);
 const app = createApp({ jwtSecret, imageDirectory });
-let token;
+let token, shopId;
 
 before(async () => {
   await mongoose.connect('mongodb://127.0.0.1:27017', { dbName, directConnection: true, serverSelectionTimeoutMS: 5000 });
   const hello = await mongoose.connection.db.admin().command({ hello: 1 });
   assert.ok(hello.setName, 'Start a local MongoDB replica set for transaction tests.');
   await Promise.all([Product.init(), SaleRecord.init(), User.init()]);
-  const admin = await User.create({ email: 'admin@example.test', passwordHash: randomUUID() });
+  const admin = await User.create({ ownerName: 'Admin', shopName: 'Demo', role: 'superadmin', email: 'admin@example.test', passwordHash: randomUUID() });
+  shopId = admin._id;
   token = createToken(admin, jwtSecret);
 });
 
@@ -42,7 +43,7 @@ after(async () => {
 });
 
 async function createProduct(sku) {
-  const product = await Product.create({ sku, name: 'Mouse', stock: 7, leadTimeDays: 4, safetyStock: 1 });
+  const product = await Product.create({ shopId, sku, name: 'Mouse', stock: 7, leadTimeDays: 4, safetyStock: 1 });
   return product.id;
 }
 
@@ -53,7 +54,7 @@ function sell(base, productId, quantity, date = daysAgo(0)) {
 test('a real login grants inventory access until the account is removed', async () => {
   const email = 'temporary@example.test';
   const password = randomUUID();
-  const user = await User.create({ email, passwordHash: await bcrypt.hash(password, 4) });
+  const user = await User.create({ ownerName: 'Test', shopName: 'Shop', email, passwordHash: await bcrypt.hash(password, 4) });
   await withServer(app, async base => {
     const login = await request(base, '/api/v1/auth/login', {
       method: 'POST', body: { email, password }
@@ -154,7 +155,7 @@ async function listProducts(base, query) {
 test('MongoDB pages matching products while forecasts still include every active product', async () => {
   const batch = Array.from({ length: 12 }, (_, index) => {
     const number = String(12 - index).padStart(2, '0');
-    return { sku: 'SET-' + number, name: 'Batch ' + number, stock: 8, leadTimeDays: 1, safetyStock: 2 };
+    return { shopId, sku: 'SET-' + number, name: 'Batch ' + number, stock: 8, leadTimeDays: 1, safetyStock: 2 };
   });
   await Product.insertMany(batch);
   await withServer(app, async base => {
@@ -184,7 +185,7 @@ test('search, inventory status and stable sorting apply before pagination and co
     { sku: 'CB-06', name: 'USB Case', stock: 1, archivedAt: new Date() },
     { sku: 'CB-07', name: 'Mouse', stock: 1 }
   ];
-  await Product.insertMany(records.map(p => ({ leadTimeDays: 1, safetyStock: 3, ...p })));
+  await Product.insertMany(records.map(p => ({ shopId, leadTimeDays: 1, safetyStock: 3, ...p })));
   await withServer(app, async base => {
     const query = 'search=usb&status=low-stock&sort=stock&order=desc&limit=2';
     const first = await listProducts(base, query);
@@ -249,7 +250,7 @@ test('a committed sale reaches the demand-based reorder point and a restock clea
     await io.close();
   });
   await once(socket, 'connect');
-  const { id } = await Product.create({ sku: 'LIVE', name: 'Mouse', stock: 6, leadTimeDays: 4, safetyStock: 1 });
+  const { id } = await Product.create({ shopId, sku: 'LIVE', name: 'Mouse', stock: 6, leadTimeDays: 4, safetyStock: 1 });
   const recorded = once(socket, 'inventory:updated');
   assert.equal((await sell(base, id, 3)).status, 201);
   const [sale] = await recorded;

@@ -7,8 +7,8 @@ function formatSale(record) {
   };
 }
 
-export async function recentSales(readSales, ids, today, session) {
-  const records = await readSales(ids, daysAgo(FORECAST_DAYS - 1, today), dayKey(today), session);
+export async function recentSales(readSales, shopId, ids, today, session) {
+  const records = await readSales(shopId, ids, daysAgo(FORECAST_DAYS - 1, today), dayKey(today), session);
   return records.map(formatSale);
 }
 

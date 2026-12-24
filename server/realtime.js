@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { createApp } from './app.js';
-import { findAuthUser, verifyAccessToken } from './auth.js';
+import { findAuthUser, verifyAccessToken, hasAccess } from './auth.js';
 
 export function createInventoryServer(options = {}) {
   const { jwtSecret = process.env.JWT_SECRET, findUser = findAuthUser } = options;
@@ -18,13 +18,13 @@ export function createInventoryServer(options = {}) {
 
   io.use(async (socket, next) => {
     const claims = verifyAccessToken(socket.handshake.auth?.token, jwtSecret);
-    if (claims?.role !== 'admin') return next(new Error('Access denied.'));
+    if (!claims) return next(new Error('Access denied.'));
     try {
       const user = await findUser(claims.sub);
-      if (user?.role !== 'admin' || claims.exp * 1000 <= Date.now()) {
+      if (!hasAccess(user, claims) || claims.exp * 1000 <= Date.now()) {
         return next(new Error('Access denied.'));
       }
-      socket.data.userId = claims.sub;
+      socket.data.claims = claims;
       socket.data.expires = claims.exp * 1000;
       next();
     } catch {
@@ -33,19 +33,18 @@ export function createInventoryServer(options = {}) {
   });
 
   io.on('connection', socket => {
+    socket.join('shop:' + socket.data.claims.sub);
     const timer = setTimeout(() => socket.disconnect(true), socket.data.expires - Date.now());
     socket.once('disconnect', () => clearTimeout(timer));
   });
 
-  // Check access again before delivery, including accounts removed since login.
-  async function broadcast(change) {
-    const accounts = new Map();
-    const clients = [...io.sockets.sockets.values()];
-    for (const socket of clients) {
-      const { userId } = socket.data;
-      if (!accounts.has(userId)) accounts.set(userId, await findUser(userId));
-      const user = accounts.get(userId);
-      if (user?.role !== 'admin' || socket.data.expires <= Date.now()) {
+  async function broadcast(change, shopId) {
+    const room = io.in('shop:' + shopId);
+    const sockets = await room.fetchSockets();
+    if (!sockets.length) return;
+    const user = await findUser(shopId);
+    for (const socket of sockets) {
+      if (!hasAccess(user, socket.data.claims) || socket.data.expires <= Date.now()) {
         socket.disconnect(true);
       } else if (socket.connected) {
         socket.emit('inventory:updated', change);
@@ -55,16 +54,19 @@ export function createInventoryServer(options = {}) {
 
   // Preserve commit notification order while account checks run asynchronously.
   let pending = Promise.resolve();
-  function enqueue(change) {
-    pending = pending.then(() => broadcast(change)).catch(() => {
+  function enqueue(change, shopId) {
+    pending = pending.then(() => broadcast(change, shopId)).catch(() => {
       console.error('Inventory notification failed.');
     });
   }
 
   const events = app.locals.inventoryEvents;
+  const disconnectShop = id => io.in('shop:' + id).disconnectSockets(true);
+  events.on('account:disabled', disconnectShop);
   const types = ['sale:recorded', 'stock:updated', 'product:created', 'product:updated', 'product:archived'];
   for (const type of types) events.on(type, enqueue);
   server.once('close', () => {
+    events.off('account:disabled', disconnectShop);
     for (const type of types) events.off(type, enqueue);
   });
   return { app, server, io };

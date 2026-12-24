@@ -1,4 +1,4 @@
-# CommerceIQ v1.3 API
+# CommerceIQ v1.4 API
 
 Run `npm ci`, follow [database setup](database-setup.md) and [admin setup](auth-and-crud.md),
 then start the API with `npm run api:dev`. The default base URL is `http://localhost:4000`.
@@ -6,18 +6,21 @@ Sales require a MongoDB replica set or a transaction-capable Atlas cluster.
 
 ## Access and login limits
 
-Only `GET /api/v1/health` and `POST /api/v1/auth/login` are public.
-Send the admin email and password as JSON using the [login example](auth-and-crud.md).
-On success, login returns a one-hour JWT in `accessToken`. Send
-`Authorization: Bearer <accessToken>` on every product, sale and forecast request,
-including both forecast URLs. Reads require a valid token and an existing account.
-For writes, the token and the current account must both have the admin role.
-The current account model supports admins only.
+Public routes are `GET /api/v1/health`, `POST /api/v1/auth/login` and
+`POST /api/v1/auth/register`. Send [login JSON](auth-and-crud.md) with email and
+password. A successful login returns `accessToken`, `tokenType` (Bearer),
+`expiresIn` (3600 seconds), `role` and `shopName`.
+
+Use `Authorization: Bearer <accessToken>` for all other API routes. Both
+`shopkeeper` and `superadmin` can read and change their own inventory.
+The server gets the shop from the verified account. Do not send a shop ID.
+Another shop's product ID returns 404, including for images and sales.
+SKU uniqueness and list totals apply within one shop.
 
 Login accepts up to **five attempts per IP in any rolling 15 minutes**.
 Successful, failed and malformed requests all count. Further attempts return
 429 with `Retry-After` in seconds until the oldest attempt expires. Blocked
-requests do not extend the wait. The limit applies only to login.
+requests do not extend the wait. Registration has a separate limit with the same rules.
 
 The in-memory limiter keeps up to 10,000 IP addresses and five timestamps per
 address. At capacity, new IPs receive 429 until an entry expires. This limit
@@ -30,9 +33,31 @@ behind a shared network or reverse proxy can share a limit.
 | 400 / 413 | Malformed JSON or invalid input / JSON body exceeds 20 KB |
 | 401 | Incorrect credentials or a missing, invalid or expired token |
 | 403 | Account no longer exists or lacks the required permission |
-| 429 | Login limit reached or limiter at capacity |
+| 429 | Login or registration limit reached or limiter at capacity |
 | 500 | Unexpected server error. Responses omit internal details. |
 | 503 | Authentication is not configured |
+
+## Registration and user management
+
+- `POST /api/v1/auth/register` accepts exactly five JSON strings. Send
+  `ownerName` (1–80 characters), `shopName` (1–100), `email` (up to 254),
+  `password` (at least 12 characters after trimming, up to 72 UTF-8 bytes)
+  and matching `confirmPassword`. Names are trimmed. Email is trimmed and
+  lowercased. Returns 201 with a message, 409 for an existing email or
+  400 for invalid fields, including any supplied role. Sign in separately.
+- `GET /api/v1/users?search=paper&page=1&limit=10` requires Super Admin.
+  Search matches part of an owner name, shop name or email, ignoring case
+  (up to 100 characters). Page starts at 1. Limit defaults to 10 and goes
+  up to 100. Invalid parameters return 400. A 200 response contains
+  `items` with `_id`, `ownerName`, `shopName`, `email`, `createdAt`, `active`,
+  filtered `pagination` with `currentPage`, `totalRecords`, `totalPages` and
+  overall shopkeeper `counts` with `total`, `active`, `disabled`.
+- `PATCH /api/v1/users/:id` requires Super Admin. Send only
+  `{"active":false}` to disable or `{"active":true}` to reactivate.
+  Success returns 204. Invalid input returns 400, self-changes and
+  shopkeeper requests return 403, and missing shopkeepers return 404.
+  Disabling disconnects live sessions and revokes earlier tokens even
+  after reactivation. Disabled logins return 401.
 
 ## GET /api/v1/products
 
@@ -96,9 +121,9 @@ and forecast rows include `hasImage`. The image filename stays private.
 
 | Route | Access | Success |
 | --- | --- | --- |
-| `PUT /api/v1/products/:id/image` | Admin | 204, upload or replace |
+| `PUT /api/v1/products/:id/image` | Bearer JWT | 204, upload or replace |
 | `GET /api/v1/products/:id/image` | Bearer JWT | 200, WebP bytes with private, no-store caching |
-| `DELETE /api/v1/products/:id/image` | Admin | 204, clear the reference and remove the photo |
+| `DELETE /api/v1/products/:id/image` | Bearer JWT | 204, clear the reference and remove the photo |
 
 In Postman, set **Authorization → Bearer Token**. For PUT choose **Body →
 form-data**, add a single field named `image` of type **File**, then choose
@@ -143,7 +168,7 @@ compare files with MongoDB references before removing any confirmed orphans.
 
 ## POST /api/v1/sales
 
-Use an admin token and `Content-Type: application/json`.
+Use a bearer token and `Content-Type: application/json`.
 Get an active product ID from `GET /api/v1/products`.
 
 ```json
@@ -233,7 +258,9 @@ const socket = io({ auth: { token: accessToken } });
 socket.on('inventory:updated', change => console.log(change));
 ```
 
-The token and current account must both be admin. Handshake errors use
+The server checks the current role, active status and token version.
+It joins the socket to the account's shop room. Only sessions in that
+room receive its inventory changes. Handshake errors use
 `connect_error` with `Access denied.` or `Authentication unavailable.`.
 Expired sessions disconnect. Removed accounts lose access before the next
 delivery. Sign in again after access ends. Retry temporary network failures

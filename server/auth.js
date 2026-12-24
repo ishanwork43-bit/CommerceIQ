@@ -14,16 +14,16 @@ export function hasSafeSecret(secret) {
 
 export async function authenticateUser(email, password) {
   const user = await User.findOne({ email }).select('+passwordHash');
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) return null;
-  return { id: String(user._id), role: user.role };
+  if (!user?.active || !(await bcrypt.compare(password, user.passwordHash))) return null;
+  return { id: String(user._id), role: user.role, shopName: user.shopName, tokenVersion: user.tokenVersion };
 }
 
 export async function findAuthUser(id) {
-  return User.findById(id).select('role').lean();
+  return User.findById(id).select('role active tokenVersion').lean();
 }
 
 export function createToken(user, secret) {
-  return jwt.sign({ role: user.role }, secret, {
+  return jwt.sign({ role: user.role, version: user.tokenVersion ?? 0 }, secret, {
     algorithm: 'HS256', expiresIn: '1h',
     issuer: tokenOptions.issuer, audience: tokenOptions.audience,
     subject: user.id
@@ -35,13 +35,19 @@ export function verifyAccessToken(token, secret) {
   try {
     const claims = jwt.verify(token, secret, tokenOptions);
     if (typeof claims.sub !== 'string' || !/^[a-f0-9]{24}$/i.test(claims.sub) ||
-        typeof claims.exp !== 'number' || typeof claims.role !== 'string' || !claims.role) {
+        !Number.isSafeInteger(claims.version) || typeof claims.exp !== 'number' || typeof claims.role !== 'string' || !claims.role) {
       return null;
     }
     return claims;
   } catch {
     return null;
   }
+}
+
+export function hasAccess(user, claims) {
+  return user?.active === true && user.role === claims.role &&
+    ['shopkeeper', 'superadmin'].includes(user.role) &&
+    user.tokenVersion === claims.version;
 }
 
 export function requireUser(secret, findUser = findAuthUser) {
@@ -58,17 +64,11 @@ export function requireUser(secret, findUser = findAuthUser) {
 
     // Recheck the account so deleted users and old role grants cannot authorize writes.
     const user = await findUser(claims.sub);
-    if (!user) return res.status(403).json({ error: 'Access denied.' });
+    if (!hasAccess(user, claims)) return res.status(403).json({ error: 'Access denied.' });
 
+    res.set('Cache-Control', 'private, no-store');
     req.user = user;
-    req.tokenRole = claims.role;
+    req.shopId = claims.sub;
     next();
   };
-}
-
-export function requireAdmin(req, res, next) {
-  if (req.tokenRole !== 'admin' || req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Admin access required.' });
-  }
-  next();
 }

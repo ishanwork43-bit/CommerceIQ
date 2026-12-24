@@ -6,7 +6,7 @@ import { daysAgo } from '../phase-1/js/forecast.js';
 import { request, withServer } from './http.js';
 
 const jwtSecret = 'local-sales-test-signing-key-for-tests-only';
-const admin = { id: '507f191e810c19729de86009', role: 'admin' };
+const admin = { id: '507f191e810c19729de86009', role: 'superadmin', active: true, tokenVersion: 0 };
 const token = createToken(admin, jwtSecret);
 const path = '/api/v1/sales';
 const productId = '507f191e810c19729de86001';
@@ -16,7 +16,7 @@ function salesApp(saveSale, user = admin) {
   return createApp({ jwtSecret, findUser: async () => user, saveSale });
 }
 
-test('only current admins can record sales', async () => {
+test('only active account holders can record sales', async () => {
   const app = salesApp(assert.fail, null);
   await withServer(app, async base => {
     for (const [auth, status] of [[undefined, 401], ['bad-token', 401], [token, 403]]) {

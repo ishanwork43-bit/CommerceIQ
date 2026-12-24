@@ -1,10 +1,13 @@
-# CommerceIQ v1.0 — Product management and admin login
+# Product management and sign-in
 
-Inventory reads require a valid JWT. Product changes and sales require
-admin access. Health and login are public. The [login limit](api.md#access-and-login-limits)
-allows five attempts per IP in any 15 minutes, then returns 429.
+Both roles manage their own shop with a bearer token. See the [API reference](api.md)
+for registration, rate limits and Super Admin account controls.
 
-## First-time setup
+## First-time setup for a new database
+
+For existing v1.3 data, [migrate the account](deployment.md#upgrade-from-v13)
+before starting the app. On an empty database, create the Super Admin privately
+before opening public registration.
 
 1. Run `npm ci` to install the locked dependencies.
 2. Keep your existing **private** `.env` with `MONGODB_URI`.
@@ -25,15 +28,15 @@ chat, a screenshot or GitHub. `.gitignore` already excludes `.env`.
 | Method | Path | Authentication | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/health` | None | Check API availability |
-| POST | `/api/v1/auth/login` | Email/password | Returns a 1-hour admin access token |
+| POST | `/api/v1/auth/login` | Email/password | Returns a 1-hour access token |
 | GET | `/api/v1/products` | Bearer JWT | [Search, filter and page through products](api.md#get-apiv1products) |
 | GET | `/api/v1/products/:id` | Bearer JWT | Read a product |
-| POST | `/api/v1/products` | Admin Bearer JWT | Add a product |
-| PATCH | `/api/v1/products/:id` | Admin Bearer JWT | Edit details or adjust stock with expectedStock |
-| DELETE | `/api/v1/products/:id` | Admin Bearer JWT | Archive a product |
+| POST | `/api/v1/products` | Bearer JWT | Add a product |
+| PATCH | `/api/v1/products/:id` | Bearer JWT | Edit details or adjust stock with expectedStock |
+| DELETE | `/api/v1/products/:id` | Bearer JWT | Archive a product |
 | GET | `/api/v1/products/:id/image` | Bearer JWT | Read a product photo |
-| PUT / DELETE | `/api/v1/products/:id/image` | Admin Bearer JWT | [Set or remove a photo](api.md#product-images) |
-| POST | `/api/v1/sales` | Admin Bearer JWT | [Record a sale](api.md) |
+| PUT / DELETE | `/api/v1/products/:id/image` | Bearer JWT | [Set or remove a photo](api.md#product-images) |
+| POST | `/api/v1/sales` | Bearer JWT | [Record a sale](api.md) |
 | GET | `/api/inventory/forecast` or `/api/v1/inventory/forecast` | Bearer JWT | Reorder forecast |
 
 First, log in with POST `/api/v1/auth/login` and JSON body:
@@ -65,7 +68,7 @@ so the forecast includes the units sold.
 
 Creation returns 201, reads and edits return 200, and archival returns 204.
 Invalid input returns 400, authentication failures return 401 or 403, and
-missing or archived products return 404. Duplicate SKUs and stale stock edits
+missing or archived products return 404. Duplicate SKUs within a shop and stale stock edits
 return 409. Archival preserves sales history and keeps the SKU reserved.
 
 See [API tests](api.md#health-and-tests) for offline and local MongoDB checks.

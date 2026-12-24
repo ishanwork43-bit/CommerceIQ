@@ -8,7 +8,7 @@ import { createLoginLimiter } from '../server/loginLimiter.js';
 import { request, withServer } from './http.js';
 
 const jwtSecret = randomUUID();
-const admin = { id: '507f191e810c19729de86009', role: 'admin' };
+const admin = { id: '507f191e810c19729de86009', role: 'superadmin', active: true, tokenVersion: 0 };
 const token = createToken(admin, jwtSecret);
 const login = '/api/v1/auth/login';
 const products = '/api/v1/products';
@@ -97,13 +97,13 @@ test('all inventory routes reject missing, malformed, wrongly signed and expired
   });
 });
 
-test('writes require admin rights in both the token and the current account', async () => {
+test('inventory access requires matching supported roles in the JWT and database', async () => {
   const reader = { ...admin, role: 'reader' };
   const readerToken = createToken(reader, jwtSecret);
   let currentUser = reader;
   const app = createApp({ jwtSecret, findUser: async () => currentUser, productStore });
   await withServer(app, async base => {
-    assert.equal((await request(base, products, { token: readerToken })).status, 200);
+    assert.equal((await request(base, products, { token: readerToken })).status, 403);
     for (const [user, value] of [[reader, token], [admin, readerToken], [reader, readerToken]]) {
       currentUser = user;
       for (const [method, path] of writes) {

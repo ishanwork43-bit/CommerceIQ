@@ -50,9 +50,9 @@ function createFixture() {
     productStore: store,
     loginUser: async (email, password) =>
       email === 'admin@example.com' && password === 'strong-password'
-        ? { id: '507f191e810c19729de86009', role: 'admin' }
+        ? { id: '507f191e810c19729de86009', role: 'superadmin', active: true, tokenVersion: 0 }
         : null,
-    findUser: async id => id === '507f191e810c19729de86009' ? { role: 'admin' } : null,
+    findUser: async id => id === '507f191e810c19729de86009' ? { role: 'superadmin', active: true, tokenVersion: 0 } : null,
     jwtSecret: secret
   });
   return { app, records };

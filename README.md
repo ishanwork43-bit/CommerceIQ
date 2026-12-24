@@ -1,4 +1,4 @@
-# CommerceIQ
+# CommerceIQ v1.4
 
 [Open the live v1.3 dashboard](https://commerceiq-xhm9.onrender.com) · Admin login required
 
@@ -26,12 +26,24 @@ Express API uses Mongoose to store products and sales in MongoDB. The two
 phases share the [forecast calculation](phase-1/js/forecast.js). Their data
 is separate.
 
-An admin can sign in, add or edit products, receive stock, record sales and
+A shopkeeper can sign in, add or edit products, receive stock, record sales and
 archive discontinued items while keeping their sales history. The product
 list supports search by name or SKU, filtering, sorting and pagination.
 **Reset filters** clears the search and status, sorts by name A–Z and returns
 to page one with 10 products per page.
 Multer receives product images and Sharp validates and converts them to WebP.
+
+## Shops and permissions
+
+Choose **New shopkeeper? Sign up** and enter your name, shop, email and
+password twice. Sign in to open an empty shop. Each account owns one shop.
+Two shops can use the same SKU. Each sees its own photos, stock, sales,
+forecasts and live updates.
+
+The Super Admin keeps the **CommerceIQ Demo** inventory. **User Management**
+shows shopkeeper accounts and totals, with search, pagination and status
+controls. Disabling an account signs it out. Reactivation requires a new
+login. The Super Admin cannot browse other shops' inventory.
 
 ## How the forecast works
 
@@ -67,12 +79,12 @@ flowchart LR
   Routes --> Forecast[Seven-day forecast]
   Routes -->|After successful writes| Events[EventEmitter]
   Events --> Socket[Socket.IO]
-  Socket -->|Notify signed-in admins| UI
+  Socket -->|Notify this shop| UI
 ```
 
 A sale checks available stock and deducts it in one database update. A MongoDB
 transaction saves that change and the sale together. If either fails, both
-are rolled back. After a successful commit, Socket.IO tells connected admins
+are rolled back. After a successful commit, Socket.IO tells sessions in that shop
 about the change. React reloads the latest data and shares alerts through Context.
 
 See the [architecture notes](docs/architecture.md) and [API reference](docs/api.md)
@@ -87,6 +99,10 @@ a browser.
 
 ## Run the React dashboard
 
+**Upgrading from v1.3?** Back up the database and follow the
+[migration guide](docs/deployment.md#upgrade-from-v13) before starting v1.4.
+The linked live demo and deployment evidence are for v1.3.
+
 Use Node.js 22.12 or a newer supported release, npm and a MongoDB replica set
 or transaction-capable Atlas cluster. Use a development database for demos.
 
@@ -94,9 +110,9 @@ or transaction-capable Atlas cluster. Use a development database for demos.
    packages for your operating system and CPU.
 2. Follow [database setup](docs/database-setup.md) and [admin setup](docs/auth-and-crud.md).
    Keep the MongoDB URI, signing key and admin credentials private. If you
-   already have an admin, skip account creation.
+   already migrated the Super Admin, skip account creation.
 3. Optionally run `npm run db:seed` to add sample products and sales to the
-   configured development database.
+   Super Admin’s development shop.
 4. Run `npm run api:dev` in one terminal. Check <http://localhost:4000/api/v1/health>.
 5. Run `npm run client:dev` in another terminal. Open the URL printed by Vite
    (usually <http://localhost:5173>) and sign in. If you change `API_PORT`,
@@ -118,15 +134,15 @@ is 14. The keyboard now appears in the alerts.*
 [Reorder alerts after the sale](docs/screenshots/reorder-alerts.webp) ·
 [Mobile dashboard](docs/screenshots/mobile.webp)
 
-All screenshots use synthetic products and a test account.
+These earlier screenshots use synthetic products and a test account.
 
 ## Tests and verification
 
-| Command | Local v1.3 result |
+| Command | Local v1.4 result |
 | --- | --- |
 | `npm test` | 57 backend and Phase 1 tests passed |
 | `npm run test:client` | 10 client tests passed |
-| `npm run test:mongo` | 10 integration tests passed on an isolated local replica set |
+| `npm run test:mongo` | 15 integration tests passed on an isolated local replica set |
 | `npm run build` | Production client built in `client/dist/` |
 
 For an isolated HTTP demo, start the [local replica set](docs/database-setup.md#optional-local-replica-set)
@@ -134,12 +150,12 @@ and run `npm run postman:api`. Follow the [Postman Desktop instructions](docs/ap
 to import the collection and temporary environment. This API uses port 4001
 and its own database. Stop it with Ctrl+C while MongoDB is still running.
 
-The student confirmed **12 requests, 18/18 assertions passed and zero failures**
+In an earlier release, the student confirmed **12 requests, 18/18 assertions passed and zero failures**
 in Postman Desktop. This is a separate result from the automated tests.
 
 ## Render Free deployment
 
-The student verified that CommerceIQ runs on Render and connects to MongoDB
+For v1.3, the student verified that CommerceIQ runs on Render and connects to MongoDB
 Atlas. On the live site, the student confirmed mobile login, product image
 loading, sales forecasts, reorder alerts and real-time stock updates across
 sessions.
@@ -162,8 +178,9 @@ safe admin setup. The image persistence test after a server restart ran locally.
 
 - A seven-day average reacts to recent sales. It cannot predict seasonal
   changes or promotions in advance.
+- Registration does not verify email ownership. Use synthetic data for demos.
 - The JWT stays in React memory. Reloading the page requires another login.
-- Live updates and login limits apply to one API process. Reconnecting reloads
+- Live updates and login and registration limits apply to one API process. Reconnecting reloads
   current inventory. Use **Refresh inventory** after direct database changes.
 - JPEG, PNG and WebP uploads are limited to 2 MB, 6,000 pixels per side and
   24 megapixels. Development stores WebP files in private `uploads/products/`.

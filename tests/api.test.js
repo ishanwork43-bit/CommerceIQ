@@ -19,14 +19,17 @@ const sales = [
   { product: products[2]._id, quantity: 8, date: new Date(daysAgo(1) + 'T00:00:00.000Z') },
   { product: products[2]._id, quantity: 6, date: new Date(daysAgo(4) + 'T00:00:00.000Z') }
 ];
-const admin = { id: '507f191e810c19729de86009', role: 'admin' };
+const admin = { id: '507f191e810c19729de86009', role: 'superadmin', active: true, tokenVersion: 0 };
 const auth = { jwtSecret: randomUUID(), findUser: async () => admin };
 const token = createToken(admin, auth.jwtSecret);
 const app = createApp({
   ...auth,
   productStore: { list: async () => ({ products, totalRecords: products.length }) },
   readProducts: async () => products,
-  readSales: async ids => sales.filter(sale => ids.includes(sale.product))
+  readSales: async (shopId, ids) => {
+    assert.equal(shopId, admin.id);
+    return sales.filter(sale => ids.includes(sale.product));
+  }
 });
 
 test('health responds', async () => withServer(app, async url => {

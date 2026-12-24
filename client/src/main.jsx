@@ -6,18 +6,21 @@ import { summarize } from './inventory.js';
 import { Brand, Icon } from './Icon.jsx';
 import Login from './Login.jsx';
 import { Dashboard, Forecast } from './Overview.jsx';
+import UserManagement from './UserManagement.jsx';
 import Products from './Products.jsx';
 import InventoryDialog from './InventoryDialog.jsx';
 import './style.css';
 
 const pages = { Dashboard: 'grid', Products: 'box', Forecast: 'chart', 'Reorder alerts': 'bell' };
 
-function Sidebar({ email, logout, current, navigate }) {
+function Sidebar({ session, logout, current, navigate }) {
+  const { email, role, shopName } = session;
+  const links = role === 'superadmin' ? { ...pages, 'User Management': 'users' } : pages;
   const { summary, connection } = useInventory();
   return <aside>
     <Brand />
     <nav aria-label="Inventory">
-      {Object.entries(pages).map(([name, icon]) =>
+      {Object.entries(links).map(([name, icon]) =>
         <button key={name} aria-current={current === name ? 'page' : undefined} onClick={() => navigate(name)}>
           <Icon name={icon} size={20} />{name}
           {icon === 'bell' && summary && <span>{summary.alerts.length}</span>}
@@ -26,7 +29,7 @@ function Sidebar({ email, logout, current, navigate }) {
     <div className="account">
       <span role="status" className={'connection' + (connection === 'Live' ? ' live' : '')}>{connection}</span>
       <span className="avatar">{email[0].toUpperCase()}</span>
-      <div><strong>Admin</strong><small title={email}>{email}</small></div>
+      <div><strong title={shopName}>{role === 'superadmin' ? 'Super Admin' : shopName}</strong><small title={email}>{email}</small></div>
       <button className="icon" title="Log out" aria-label="Log out" onClick={() => logout()}><Icon name="exit" /></button>
     </div>
   </aside>;
@@ -34,6 +37,7 @@ function Sidebar({ email, logout, current, navigate }) {
 
 function Workspace({ session, logout, api }) {
   const [page, setPage] = useState('Dashboard');
+  const managing = session.role === 'superadmin' && page === 'User Management';
   const [dialog, setDialog] = useState(null);
   const [notice, setNotice] = useState('');
   const { connection, revision, refresh } = useInventorySync(session.token, setNotice, logout);
@@ -58,16 +62,18 @@ function Workspace({ session, logout, api }) {
   }, [notice]);
 
   return <InventoryContext.Provider value={{ summary, items: data?.items, api, revision, open, refresh, connection }}>
-    <Sidebar email={session.email} current={page} navigate={navigate} logout={logout} />
+    <Sidebar session={session} current={page} navigate={navigate} logout={logout} />
     <main className="workspace">
       <header>
         <div>
           <h1>{page}</h1>
-          <p>{page === 'Dashboard' && 'Inventory overview for all active products'}
+          <p>{managing && 'Manage access to registered shops'}
+            {page === 'Dashboard' && session.shopName}
             {page === 'Products' && 'Manage stock levels and product details'}
             {page === 'Forecast' && 'Demand based on the last seven calendar days'}
             {page === 'Reorder alerts' && 'Products at or below their forecast reorder point'}</p>
         </div>
+        {managing ? <button onClick={refresh}><Icon name="refresh" />Refresh accounts</button> :
         <div className="actions">
           <button className="icon" aria-label="Refresh inventory" title="Refresh inventory"
             onClick={refresh} disabled={loading}><Icon name="refresh" /></button>
@@ -75,10 +81,11 @@ function Workspace({ session, logout, api }) {
             <Icon name="sale" />Record sale
           </button>
           <button className="primary" onClick={() => open('Add product')}><Icon name="plus" />Add product</button>
-        </div>
+        </div>}
       </header>
-      {loading && !data && <p role="status">Loading inventory…</p>}
-      {error && <div className="error" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
+      {managing && <UserManagement />}
+      {!managing && loading && !data && <p role="status">Loading inventory…</p>}
+      {!managing && error && <div className="error" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
       {data && page === 'Dashboard' && <Dashboard navigate={navigate} />}
       {(page === 'Products' || page === 'Dashboard') && <Products />}
       {data && (page === 'Forecast' || page === 'Reorder alerts') &&

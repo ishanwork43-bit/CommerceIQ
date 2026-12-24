@@ -4,11 +4,11 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { calculateForecast, FORECAST_DAYS } from '../phase-1/js/forecast.js';
 import { loadProducts, loadSales, recordSale } from './inventoryRepository.js';
-import { authenticateUser, findAuthUser, createToken, hasSafeSecret, requireUser, requireAdmin } from './auth.js';
+import { authenticateUser, findAuthUser, createToken, hasSafeSecret, requireUser } from './auth.js';
 import { createLoginLimiter } from './loginLimiter.js';
 import { createProductRoutes } from './productRoutes.js';
 import { createSaleRoutes } from './saleRoutes.js';
-import { productStore as defaultProductStore } from './productStore.js';
+import { register, accounts } from './accounts.js';
 
 export function createApp({
   readProducts = loadProducts,
@@ -16,7 +16,7 @@ export function createApp({
   saveSale = recordSale,
   loginUser = authenticateUser,
   findUser = findAuthUser,
-  productStore = defaultProductStore,
+  productStore,
   imageDirectory,
   production = false,
   render = false,
@@ -44,26 +44,29 @@ export function createApp({
     }
 
     const user = await loginUser(email.trim().toLowerCase(), password);
-    if (!user || user.role !== 'admin') {
+    if (!user || !['superadmin', 'shopkeeper'].includes(user.role)) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
-    return res.json({ accessToken: createToken(user, jwtSecret), tokenType: 'Bearer', expiresIn: 3600 });
+    return res.json({ accessToken: createToken(user, jwtSecret), tokenType: 'Bearer', expiresIn: 3600, role: user.role, shopName: user.shopName });
   });
 
-  const forecasts = ['/api/inventory/forecast', '/api/v1/inventory/forecast'];
-  app.use(['/api/v1/products', '/api/v1/sales', ...forecasts], requireUser(jwtSecret, findUser), parseJson);
+  app.post('/api/v1/auth/register', createLoginLimiter({ action: 'registration' }), parseJson, register);
 
+  const forecasts = ['/api/inventory/forecast', '/api/v1/inventory/forecast'];
+  app.use(['/api/v1/products', '/api/v1/sales', '/api/v1/users', ...forecasts], requireUser(jwtSecret, findUser), parseJson);
+
+  app.use('/api/v1/users', accounts);
   app.use('/api/v1/products', createProductRoutes({
-    store: productStore, adminOnly: requireAdmin, imageDirectory, readSales, storeInMongo: production
+    store: productStore, imageDirectory, readSales, storeInMongo: production
   }));
-  app.use('/api/v1/sales', createSaleRoutes({ saveSale, adminOnly: requireAdmin }));
+  app.use('/api/v1/sales', createSaleRoutes({ saveSale }));
 
   app.get(forecasts, async (req, res) => {
     const productId = req.query.productId;
     if (productId !== undefined && (typeof productId !== 'string' || !productId.trim())) {
       return res.status(400).json({ error: 'Provide a valid productId.' });
     }
-    const products = await readProducts();
+    const products = await readProducts(req.shopId);
     const selected = productId
       ? products.filter(p => String(p._id) === productId)
       : products;
@@ -71,7 +74,7 @@ export function createApp({
     if (productId && !selected.length) return res.status(404).json({ error: 'Product not found.' });
 
     const today = new Date();
-    const sales = await recentSales(readSales, selected.map(p => p._id), today);
+    const sales = await recentSales(readSales, req.shopId, selected.map(p => p._id), today);
     const items = selected.map(p => ({
       productId: String(p._id), name: p.name, stock: p.stock, hasImage: Boolean(p.imageName || p.imageStored),
       ...calculateForecast({ ...p, id: String(p._id) }, sales, today)
@@ -98,5 +101,3 @@ export function createApp({
   });
   return app;
 }
-
-export default createApp();

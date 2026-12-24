@@ -12,10 +12,10 @@ function parseSaleDate(date) {
   return parsed;
 }
 
-export function createSaleRoutes({ saveSale, adminOnly }) {
+export function createSaleRoutes({ saveSale }) {
   const router = Router();
 
-  router.post('/', adminOnly, async (req, res) => {
+  router.post('/', async (req, res) => {
     const body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) ||
         Object.keys(body).some(key => !['productId', 'quantity', 'date'].includes(key))) {
@@ -33,7 +33,7 @@ export function createSaleRoutes({ saveSale, adminOnly }) {
       return res.status(400).json({ error: 'Use a valid YYYY-MM-DD sale date, today or earlier.' });
     }
 
-    const result = await saveSale({ productId, quantity, date: saleDate });
+    const result = await saveSale({ shopId: req.shopId, productId, quantity, date: saleDate });
     if (result.error === 'product_not_found') {
       return res.status(404).json({ error: 'Product not found.' });
     }

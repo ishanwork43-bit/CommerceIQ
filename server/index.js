@@ -3,6 +3,9 @@ import mongoose from 'mongoose';
 import { access } from 'node:fs/promises';
 import { createInventoryServer } from './realtime.js';
 import { hasSafeSecret } from './auth.js';
+import Product from './models/Product.js';
+import SaleRecord from './models/SaleRecord.js';
+import User from './models/User.js';
 import { connectDatabase } from './db.js';
 
 const port = Number(process.env.PORT || process.env.API_PORT || 4000);
@@ -19,6 +22,14 @@ try {
     await access(new URL('../client/dist/index.html', import.meta.url));
   }
   await connectDatabase();
+  await Promise.all([User.init(), Product.init(), SaleRecord.init()]);
+  const legacyIndex = (await Product.listIndexes()).some(index => index.name === 'sku_1');
+  if (legacyIndex || await User.exists({ role: 'admin' }) ||
+      await Product.exists({ shopId: null }) || await SaleRecord.exists({ shopId: null })) {
+    console.error('Complete the v1.4 migration before starting the server.');
+    await mongoose.disconnect();
+    process.exit(1);
+  }
   const { server } = createInventoryServer({ production, render });
   server.listen(port, '0.0.0.0', () => {
     console.log('CommerceIQ listening on port ' + port);

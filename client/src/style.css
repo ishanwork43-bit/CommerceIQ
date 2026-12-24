@@ -242,3 +242,14 @@ dialog .error { margin-top: 15px; }
   .account { gap: 3px; }
   .connection { font-size: 11px; gap: 4px; }
 }
+
+.switch-form { width: 100%; margin-top: 14px; }
+.account strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 800px) {
+  nav { flex-wrap: wrap; }
+  nav button { white-space: normal; min-width: 0; }
+  .user-stats { gap: 8px; }
+  .user-stats .stat { padding: 12px 8px; }
+  .user-stats strong { margin-right: 0; }
+}

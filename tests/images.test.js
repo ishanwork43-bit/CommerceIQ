@@ -11,7 +11,7 @@ import { request, withServer } from './http.js';
 const id = '507f191e810c19729de86001';
 const path = '/api/v1/products/' + id + '/image';
 const jwtSecret = randomUUID();
-const admin = { id, role: 'admin' };
+const admin = { id, role: 'superadmin', active: true, tokenVersion: 0 };
 const token = createToken(admin, jwtSecret);
 const reader = createToken({ id, role: 'reader' }, jwtSecret);
 const maxBytes = 2 * 1024 * 1024;

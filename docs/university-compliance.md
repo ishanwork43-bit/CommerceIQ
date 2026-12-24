@@ -37,12 +37,12 @@ Other notice details: at least 75% attendance for final evaluation; regular GitH
 | Context-based reorder alerts | Implemented | client/src/InventoryContext.jsx, client/src/Overview.jsx |
 | Express forecast endpoint | Implemented and tested on a local replica set | server/app.js, tests/sales.mongo.js |
 | MongoDB Product & SaleRecord | Transactional sales tested on a local replica set | server/models/, server/inventoryRepository.js, tests/sales.mongo.js |
-| JWT auth | Required for inventory reads and writes. Writes also check the current admin role. | server/auth.js, server/app.js, tests/auth.test.js, tests/sales.mongo.js |
-| Multer upload | Implemented with Sharp validation and admin access | server/productImages.js, client/src/ProductPhoto.jsx, tests/images.test.js |
+| JWT auth | Required for inventory reads and writes. Checks active account, role, token version and shop. | server/auth.js, server/app.js, tests/auth.test.js, tests/sales.mongo.js |
+| Multer upload | Implemented with Sharp validation and shop access | server/productImages.js, client/src/ProductPhoto.jsx, tests/images.test.js |
 
 ## v0.6 robustness evidence
 
-- [x] Public health and login routes. Both forecast URLs, products and sales require JWTs.
+- [x] Public health, login and registration routes. Both forecast URLs, products and sales require JWTs.
 - [x] Five login attempts per IP per rolling 15 minutes with HTTP 429 on excess attempts.
       The bounded in-memory limiter applies to one server process (`server/loginLimiter.js`).
 - [x] Tests for missing, invalid and expired tokens, permission checks and safe error
@@ -75,7 +75,7 @@ the reorder point. Restock above that point and check the shared alert count.
 
 ## v0.9 product image evidence
 
-- [x] Authenticated reads, admin uploads, replacement and removal. Multer
+- [x] Shop-scoped reads, uploads, replacement and removal. Multer
       limits the file size and Sharp validates the pixels and removes metadata.
 - [x] Desktop and mobile previews, thumbnails and fallback icons verified
       in Chromium with an isolated local database.
@@ -103,7 +103,7 @@ The rubric does not assign Socket.IO a separate mark.
       `tests/realtime.test.js` and `tests/sales.mongo.js`.
 - [x] Security — REST and sockets share signature, issuer, audience and expiry
       checks. Test missing, forged and expired tokens, role changes, deleted
-      accounts and failed account lookups. Only current admins receive events.
+      accounts and failed account lookups. Only active sessions in the same shop receive events.
       No credentials, image paths or full sale records are broadcast. Socket
       input is capped at 20 KiB and no client write handlers are registered.
 - [x] Usability — two Chromium sessions demonstrated sale, alert and restock.
@@ -143,6 +143,22 @@ The student verified these checks on the [live Render site](https://commerceiq-x
 - [x] Stock changes appeared in other sessions without a manual refresh.
 
 The [deployment guide](deployment.md) separates these checks from local tests.
+
+## v1.4 local verification
+
+Multi-shop support extends Project #25. The earlier Postman and live results
+above cover their original releases.
+
+- [x] Registration, validation, duplicate email checks and rate limiting.
+- [x] Two shops reused a SKU while products, images, sales, forecasts and
+      Socket.IO updates stayed separate. Super Admin access checks, disabling
+      and reactivation passed. See [integration tests](../tests/shops.mongo.js).
+- [x] A local migration preserved the selected login hash, stock, image data
+      and sales. The script rejected an orphan sale and ran twice safely.
+- [x] Local Chromium checks covered desktop and mobile widths, signup,
+      sign-in, account search, disabling, reactivation and inventory access.
+- [ ] Live v1.4 migration and deployment remain unverified.
+      See the [upgrade guide](deployment.md#upgrade-from-v13).
 
 ## Final submission checklist
 

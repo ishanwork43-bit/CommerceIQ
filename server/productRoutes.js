@@ -2,7 +2,7 @@ import { recentSales, reorderChange } from './forecast.js';
 import { publishChange } from './inventoryEvents.js';
 import { Router } from 'express';
 import { addImageRoutes, removeImage } from './productImages.js';
-import { productStore as defaultStore } from './productStore.js';
+import { productStore } from './productStore.js';
 
 const productIdPattern = /^[0-9a-f]{24}$/i;
 const fields = ['sku', 'name', 'stock', 'leadTimeDays', 'safetyStock'];
@@ -89,15 +89,19 @@ function sendDatabaseError(error, res, next) {
   return next(error);
 }
 
-export function createProductRoutes({ store = defaultStore, adminOnly, imageDirectory, readSales, storeInMongo }) {
+export function createProductRoutes({ store, imageDirectory, readSales, storeInMongo }) {
   const router = Router();
-  addImageRoutes(router, { store, adminOnly, imageDirectory, storeInMongo });
+  router.use((req, res, next) => {
+    req.products = store ?? productStore(req.shopId);
+    next();
+  });
+  addImageRoutes(router, { imageDirectory, storeInMongo });
 
   router.get('/', async (req, res) => {
     const { data, error } = parseListQuery(req.query);
     if (error) return res.status(400).json({ error });
 
-    const { products, totalRecords } = await store.list(data);
+    const { products, totalRecords } = await req.products.list(data);
     const { page, limit } = data;
     return res.json({
       items: products.map(present),
@@ -107,23 +111,23 @@ export function createProductRoutes({ store = defaultStore, adminOnly, imageDire
 
   router.get('/:id', async (req, res) => {
     if (!productIdPattern.test(req.params.id)) return res.status(400).json({ error: 'Invalid product ID.' });
-    const product = await store.findOne(req.params.id);
+    const product = await req.products.findOne(req.params.id);
     if (!product) return res.status(404).json({ error: 'Product not found.' });
     return res.json({ product: present(product) });
   });
 
-  router.post('/', adminOnly, async (req, res, next) => {
+  router.post('/', async (req, res, next) => {
     const { data, error } = validateInput(req.body);
     if (error) return res.status(400).json({ error });
     try {
-      const product = await store.create(data);
+      const product = await req.products.create(data);
       const reorder = reorderChange(null, { ...data, _id: product._id }, [], new Date());
       publishChange(req, 'product:created', product._id, reorder);
       return res.status(201).json({ product: present(product) });
     } catch (failure) { return sendDatabaseError(failure, res, next); }
   });
 
-  router.patch('/:id', adminOnly, async (req, res, next) => {
+  router.patch('/:id', async (req, res, next) => {
     if (!productIdPattern.test(req.params.id)) return res.status(400).json({ error: 'Invalid product ID.' });
     const { data, error } = validateInput(req.body, true);
     if (error) return res.status(400).json({ error });
@@ -131,9 +135,9 @@ export function createProductRoutes({ store = defaultStore, adminOnly, imageDire
       const { expectedStock, ...changes } = data;
       const affectsForecast = ['stock', 'safetyStock', 'leadTimeDays'].some(key => key in changes);
       const today = new Date();
-      const sales = affectsForecast ? await recentSales(readSales, [req.params.id], today) : [];
-      const previous = await store.update(req.params.id, changes, expectedStock);
-      if (!previous && expectedStock !== undefined && await store.findOne(req.params.id)) {
+      const sales = affectsForecast ? await recentSales(readSales, req.shopId, [req.params.id], today) : [];
+      const previous = await req.products.update(req.params.id, changes, expectedStock);
+      if (!previous && expectedStock !== undefined && await req.products.findOne(req.params.id)) {
         return res.status(409).json({ error: 'Stock changed. Reload the product before adjusting stock.' });
       }
       if (!previous) return res.status(404).json({ error: 'Product not found.' });
@@ -145,9 +149,9 @@ export function createProductRoutes({ store = defaultStore, adminOnly, imageDire
     } catch (failure) { return sendDatabaseError(failure, res, next); }
   });
 
-  router.delete('/:id', adminOnly, async (req, res) => {
+  router.delete('/:id', async (req, res) => {
     if (!productIdPattern.test(req.params.id)) return res.status(400).json({ error: 'Invalid product ID.' });
-    const archived = await store.archive(req.params.id);
+    const archived = await req.products.archive(req.params.id);
     if (!archived) return res.status(404).json({ error: 'Product not found.' });
     publishChange(req, 'product:archived', archived._id);
     await removeImage(archived, imageDirectory);
