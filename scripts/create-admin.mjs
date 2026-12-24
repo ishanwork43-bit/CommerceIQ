@@ -17,9 +17,9 @@ try {
   if (exists) throw new Error('An admin account with that email already exists.');
 
   await User.create({ email, passwordHash: await bcrypt.hash(password, 12), role: 'admin' });
-  console.log('Admin created. Remove ADMIN_PASSWORD from .env now.');
-} catch (error) {
-  console.error('Could not create admin:', error.message);
+  console.log('Admin created. Clear the temporary admin password from your environment.');
+} catch {
+  console.error('Could not create admin. Check the database, bootstrap settings and existing accounts.');
   process.exitCode = 1;
 } finally {
   await mongoose.disconnect();

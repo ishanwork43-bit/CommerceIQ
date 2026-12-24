@@ -34,8 +34,8 @@ try {
     );
   }
   console.log('Sample data is ready in MongoDB. Re-running will not duplicate it.');
-} catch (error) {
-  console.error('Could not seed database:', error.message);
+} catch {
+  console.error('Could not seed database. Check the development database and environment.');
   process.exitCode = 1;
 } finally {
   await mongoose.disconnect();
