@@ -4,6 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#102b3d">
+    <script>
+      // Set the theme before the first paint.
+      let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      try {
+        const saved = localStorage.getItem('commerceiq.theme');
+        if (saved === 'light' || saved === 'dark') theme = saved;
+      } catch {
+        // Use the system preference when storage is unavailable.
+      }
+      document.documentElement.dataset.theme = theme;
+    </script>
     <link rel="icon" type="image/svg+xml" href="/src/logo.svg">
     <title>CommerceIQ · Inventory</title>
   </head>

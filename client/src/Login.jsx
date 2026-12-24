@@ -1,7 +1,32 @@
 import React, { useState } from 'react';
 import { request } from './api.js';
 import { Brand, Icon } from './Icon.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
 import warehouse from './warehouse.svg';
+
+function ShopGuide() {
+  return <section className="intro" aria-label="About CommerceIQ">
+    <div className="intro-heading">
+      <h2>Track stock.<br /><span>Plan reorders.</span></h2>
+      <img src={warehouse} alt="" />
+    </div>
+    <h3>Features</h3>
+    <ul className="features">
+      <li><Icon name="box" />Manage products and stock levels.</li>
+      <li><Icon name="chart" />Forecast demand using seven days of sales.</li>
+      <li><Icon name="bell" />Get alerts when it’s time to reorder.</li>
+      <li><Icon name="refresh" />See stock changes in real time.</li>
+      <li><Icon name="lock" />Keep each shop’s data separate.</li>
+    </ul>
+    <h3>How it works</h3>
+    <ol className="steps">
+      <li>Create shop</li>
+      <li>Add products</li>
+      <li>Record sales</li>
+      <li>Plan restocking</li>
+    </ol>
+  </section>;
+}
 
 export default function Login({ onLogin, message }) {
   const [signup, setSignup] = useState(false);
@@ -45,25 +70,23 @@ export default function Login({ onLogin, message }) {
   }
 
   return <main className="login">
-    <section className="intro">
+    <div className="login-bar">
       <Brand />
-      <div className="illustration">
-        <img src={warehouse} alt="" />
-        <h2>Inventory management</h2>
-        <p>Track stock, record sales and plan reorders.</p>
-      </div>
-    </section>
+      <ThemeToggle />
+    </div>
     <div className="sign-in">
       <form key={signup ? 'signup' : 'login'} onSubmit={submit}>
         <h1>{signup ? 'Create your shop' : 'Welcome back'}</h1>
         <p>{signup ? 'Register a new shopkeeper account.' : 'Sign in to manage your inventory.'}</p>
         {success && <p role="status">{success}</p>}
-        {signup && <>
-          <label htmlFor="ownerName">Owner name</label>
-          <input id="ownerName" name="ownerName" autoComplete="name" required maxLength={80} />
-          <label htmlFor="shopName">Shop name</label>
-          <input id="shopName" name="shopName" autoComplete="organization" required maxLength={100} />
-        </>}
+        {signup && <div className="names">
+          <label>Owner name
+            <input id="ownerName" name="ownerName" autoComplete="name" required maxLength={80} />
+          </label>
+          <label>Shop name
+            <input id="shopName" name="shopName" autoComplete="organization" required maxLength={100} />
+          </label>
+        </div>}
         <label>Email address
           <span className="input-icon">
             <Icon name="mail" />
@@ -90,10 +113,14 @@ export default function Login({ onLogin, message }) {
         <button className="primary" disabled={busy}>
           {busy ? 'Please wait…' : signup ? 'Create shop' : 'Sign in'} <Icon name="right" />
         </button>
-        <button className="link switch-form" type="button" disabled={busy} onClick={switchForm}>
-          {signup ? 'Already registered? Sign in' : 'New shopkeeper? Sign up'}
-        </button>
+        <p className="switch-form">
+          {signup ? 'Already registered?' : 'New shopkeeper?'}{' '}
+          <button className="link" type="button" disabled={busy} onClick={switchForm}>
+            {signup ? 'Sign in' : 'Sign up'}
+          </button>
+        </p>
       </form>
     </div>
+    <ShopGuide />
   </main>;
 }

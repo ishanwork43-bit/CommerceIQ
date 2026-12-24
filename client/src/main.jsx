@@ -4,6 +4,7 @@ import { request } from './api.js';
 import { InventoryContext, useInventory, useInventorySync, useLoad } from './InventoryContext.jsx';
 import { summarize } from './inventory.js';
 import { Brand, Icon } from './Icon.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
 import Login from './Login.jsx';
 import { Dashboard, Forecast } from './Overview.jsx';
 import UserManagement from './UserManagement.jsx';
@@ -27,7 +28,10 @@ function Sidebar({ session, logout, current, navigate }) {
         </button>)}
     </nav>
     <div className="account">
-      <span role="status" className={'connection' + (connection === 'Live' ? ' live' : '')}>{connection}</span>
+      <span className="session-tools">
+        <span role="status" className={'connection' + (connection === 'Live' ? ' live' : '')}>{connection}</span>
+        <ThemeToggle />
+      </span>
       <span className="avatar">{email[0].toUpperCase()}</span>
       <div><strong title={shopName}>{role === 'superadmin' ? 'Super Admin' : shopName}</strong><small title={email}>{email}</small></div>
       <button className="icon" title="Log out" aria-label="Log out" onClick={() => logout()}><Icon name="exit" /></button>
