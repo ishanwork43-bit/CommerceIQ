@@ -41,11 +41,15 @@ export const productStore = {
       returnDocument: 'before', runValidators: true
     }).lean();
   },
-  // Return the previous reference so concurrent changes only remove the file they replaced.
-  setImage: (id, imageName) => Product.findOneAndUpdate(
-    activeProduct(id), { $set: { imageName } }, { returnDocument: 'before' }
+  findImage: id => Product.findOne(activeProduct(id)).select('imageName +imageData'),
+  // Change the storage flag and bytes together, returning the old local filename for cleanup.
+  setImage: (id, imageName, imageData = null) => Product.findOneAndUpdate(
+    activeProduct(id), { $set: { imageName, imageStored: Boolean(imageData), imageData } },
+    { returnDocument: 'before', runValidators: true }
   ),
   archive: id => Product.findOneAndUpdate(
-    activeProduct(id), { $set: { archivedAt: new Date(), imageName: null } }, { returnDocument: 'before' }
+    activeProduct(id),
+    { $set: { archivedAt: new Date(), imageName: null, imageStored: false, imageData: null } },
+    { returnDocument: 'before' }
   )
 };

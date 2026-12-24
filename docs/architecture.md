@@ -32,7 +32,9 @@ database. Run `npm run test:mongo` for live checks on a local replica set.
 
 ## Phase 2 — React dashboard
 
-Vite serves `client/` and proxies relative `/api` requests to Express. In
+In production Express serves `client/dist/` on the same HTTP server as
+Socket.IO and the REST routes. In development Vite serves `client/` and
+proxies `/api` and `/socket.io` to that server. In
 `client/src/main.jsx`, React holds the admin session in memory. The request
 helper attaches the JWT on protected requests. A 401 or 403 ends the session.
 
@@ -49,7 +51,12 @@ helper attaches the JWT on protected requests. A 401 or 403 ends the session.
 ## Product image storage
 
 Admin middleware runs before Multer buffers a single file. Sharp validates and
-converts the image. Express writes it to a private uploads directory with a
+converts the image. Production stores a WebP of up to 256 KiB in the product
+document. Mongoose excludes `imageData` from normal queries. The listing
+and forecast use the `imageStored` flag or legacy filename to report `hasImage`.
+Replacing or clearing the embedded photo uses one atomic product update.
+
+In development Express writes the WebP to a private uploads directory with a
 product ID and random UUID in its filename. MongoDB atomically swaps the image
 reference and returns the previous document, so each upload can clean up the
 file it replaced. The filesystem and MongoDB have separate failure modes.

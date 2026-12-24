@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -35,6 +35,7 @@ function fixture(t) {
   const product = { _id: id, imageName: null };
   const store = {
     findOne: async () => product,
+    findImage: async () => product,
     setImage: async (_, name) => {
       const previous = { ...product };
       product.imageName = name;
@@ -156,5 +157,17 @@ test('a lost database response does not delete a file the product now references
     assert.equal((await upload(base, png)).status, 500);
     assert.deepEqual(await readdir(directory), [product.imageName]);
     assert.equal((await request(base, path, { token })).status, 200);
+  });
+});
+
+test('production rejects a compressed image above 256 KiB before writing', async () => {
+  const pixels = randomBytes(800 * 800 * 3);
+  const png = await sharp(pixels, { raw: { width: 800, height: 800, channels: 3 } }).png().toBuffer();
+  assert.ok(png.length < maxBytes);
+  const app = createApp({ jwtSecret, production: true, findUser: async () => admin, productStore: {} });
+  await withServer(app, async base => {
+    const response = await upload(base, png);
+    assert.equal(response.status, 413);
+    assert.match((await response.json()).error, /256 KiB/);
   });
 });

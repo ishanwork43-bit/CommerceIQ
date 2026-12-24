@@ -24,7 +24,7 @@ const app = createApp({ jwtSecret, imageDirectory });
 let token;
 
 before(async () => {
-  await mongoose.connect('mongodb://127.0.0.1:27017', { dbName, serverSelectionTimeoutMS: 5000 });
+  await mongoose.connect('mongodb://127.0.0.1:27017', { dbName, directConnection: true, serverSelectionTimeoutMS: 5000 });
   const hello = await mongoose.connection.db.admin().command({ hello: 1 });
   assert.ok(hello.setName, 'Start a local MongoDB replica set for transaction tests.');
   await Promise.all([Product.init(), SaleRecord.init(), User.init()]);
@@ -265,4 +265,56 @@ test('a committed sale reaches the demand-based reorder point and a restock clea
   const [update] = await restocked;
   assert.equal(update.type, 'stock:updated');
   assert.equal(update.reorder.needsReorder, false);
+});
+
+test('production images survive app restart, stay private and are cleared on removal or archive', async () => {
+  const id = await createProduct('PERSIST');
+  const path = '/api/v1/products/' + id;
+  const image = path + '/image';
+  const production = () => createApp({ jwtSecret, imageDirectory, production: true });
+  async function upload(base, background) {
+    const png = await sharp({ create: { width: 35, height: 30, channels: 3, background } }).png().toBuffer();
+    const body = new FormData();
+    body.append('image', new Blob([png], { type: 'image/png' }), 'demo.png');
+    const res = await fetch(base + image, { method: 'PUT', headers: { authorization: 'Bearer ' + token }, body });
+    assert.equal(res.status, 204);
+  }
+  async function download(base) {
+    const res = await request(base, image, { token });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/webp');
+    return Buffer.from(await res.arrayBuffer());
+  }
+
+  await withServer(app, base => upload(base, 'green'));
+  let saved;
+  await withServer(production(), async base => {
+    const local = await download(base);
+    await upload(base, 'red');
+    saved = await download(base);
+    assert.notDeepEqual(saved, local);
+    assert.deepEqual(await readdir(imageDirectory), []);
+    assert.equal((await Product.findById(id).lean()).imageData, undefined);
+  });
+
+  await withServer(production(), async base => {
+    assert.equal((await request(base, image)).status, 401);
+    assert.deepEqual(await download(base), saved);
+    for (const url of ['/api/v1/products?search=PERSIST', '/api/v1/inventory/forecast?productId=' + id]) {
+      const { items } = await (await request(base, url, { token })).json();
+      assert.equal(items[0].hasImage, true);
+      assert.equal(items[0].imageData, undefined);
+      assert.equal(items[0].imageName, undefined);
+    }
+    await upload(base, 'blue');
+    assert.notDeepEqual(await download(base), saved);
+    assert.equal((await request(base, image, { method: 'DELETE', token })).status, 204);
+    assert.equal((await request(base, image, { token })).status, 404);
+    assert.equal((await Product.findById(id).select('+imageData')).imageData, null);
+    await upload(base, 'green');
+    assert.equal((await request(base, path, { method: 'DELETE', token })).status, 204);
+    const archived = await Product.findById(id).select('+imageData');
+    assert.equal(archived.imageData, null);
+    assert.equal(archived.imageStored, false);
+  });
 });

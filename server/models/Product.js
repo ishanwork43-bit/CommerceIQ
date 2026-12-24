@@ -1,7 +1,15 @@
 import mongoose from 'mongoose';
 
+export const maxImageBytes = 256 * 1024;
+
 const wholeNumber = value => Number.isSafeInteger(value);
 const productSchema = new mongoose.Schema({
+  imageStored: { type: Boolean, default: false },
+  imageData: {
+    type: Buffer, select: false,
+    // Mongoose update validators can receive BSON Binary instead of a Node Buffer.
+    validate: bytes => !bytes || (Buffer.isBuffer(bytes) ? bytes.length : bytes.length()) <= maxImageBytes
+  },
   imageName: { type: String, default: null },
   archivedAt: { type: Date, default: null },
   sku: { type: String, required: true, trim: true, uppercase: true, unique: true, maxlength: 24 },

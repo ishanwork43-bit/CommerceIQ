@@ -1,4 +1,4 @@
-# CommerceIQ v1.0 API
+# CommerceIQ v1.3 API
 
 Run `npm ci`, follow [database setup](database-setup.md) and [admin setup](auth-and-crud.md),
 then start the API with `npm run api:dev`. The default base URL is `http://localhost:4000`.
@@ -22,7 +22,7 @@ requests do not extend the wait. The limit applies only to login.
 The in-memory limiter keeps up to 10,000 IP addresses and five timestamps per
 address. At capacity, new IPs receive 429 until an entry expires. This limit
 resets on restart and each server process keeps separate counts. Express uses
-the direct connection IP and ignores forwarded IP headers by default. Users
+the direct connection IP by default. Render mode trusts one proxy hop. Users
 behind a shared network or reverse proxy can share a limit.
 
 | HTTP | Meaning |
@@ -121,7 +121,7 @@ per side. The filename supplied by the client is ignored.
 | 400 | Invalid product ID, missing file, wrong field, extra parts or malformed multipart body |
 | 401 / 403 | Missing or invalid token / insufficient access |
 | 404 | Missing or archived product, or no image on a GET |
-| 413 | File exceeds 2 MB |
+| 413 | Upload exceeds 2 MiB or the production WebP exceeds 256 KiB |
 | 415 | Unsupported, mismatched, corrupt or over-dimensioned image |
 | 500 | Storage or database failure |
 
@@ -129,7 +129,13 @@ React saves product details and the image in separate requests. If the first
 succeeds and the photo fails, reopen Edit to retry the photo without creating
 a duplicate product. Rejected files leave the current image unchanged.
 
-The API writes a new file before switching the MongoDB reference. Replacement,
+In production, each product holds one compressed WebP. The protected image
+route explicitly selects the bytes. Product details, listings and forecasts
+only expose `hasImage`. Replacement, removal and archival update the image
+and its flag together. Both storage modes can read older local photos when
+the files exist. No automatic migration runs.
+
+In development the API writes a new file before switching the MongoDB reference. Replacement,
 removal and archival clean up the previous file. Failed database writes trigger
 a reference check before cleanup. An interrupted process, unreachable database
 or failed filesystem cleanup can leave an unused file. With writes stopped,

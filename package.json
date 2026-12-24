@@ -1,7 +1,7 @@
 {
   "name": "commerceiq",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "description": "University-first inventory forecasting project",
   "scripts": {

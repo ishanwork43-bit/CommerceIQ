@@ -11,7 +11,7 @@ function present(product) {
   return {
     id: String(product._id), sku: product.sku, name: product.name,
     stock: product.stock, leadTimeDays: product.leadTimeDays,
-    safetyStock: product.safetyStock, hasImage: Boolean(product.imageName)
+    safetyStock: product.safetyStock, hasImage: Boolean(product.imageName || product.imageStored)
   };
 }
 
@@ -89,9 +89,9 @@ function sendDatabaseError(error, res, next) {
   return next(error);
 }
 
-export function createProductRoutes({ store = defaultStore, adminOnly, imageDirectory, readSales }) {
+export function createProductRoutes({ store = defaultStore, adminOnly, imageDirectory, readSales, storeInMongo }) {
   const router = Router();
-  addImageRoutes(router, { store, adminOnly, imageDirectory });
+  addImageRoutes(router, { store, adminOnly, imageDirectory, storeInMongo });
 
   router.get('/', async (req, res) => {
     const { data, error } = parseListQuery(req.query);

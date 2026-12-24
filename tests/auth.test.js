@@ -136,3 +136,18 @@ test('malformed subjects fail before lookup and auth errors keep private details
     assert.deepEqual(log.mock.calls.map(call => call.arguments), [['Unexpected API error.']]);
   });
 });
+
+test('Render login limits use the last forwarded IP and ignore earlier entries', async () => {
+  const app = createApp({ jwtSecret, render: true, loginUser: async () => null });
+  await withServer(app, async base => {
+    for (let i = 1; i <= 7; i++) {
+      const client = i === 7 ? '192.0.2.2' : '192.0.2.1';
+      const response = await fetch(base + login, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.' + i + ', ' + client },
+        body: JSON.stringify({ email: 'demo@example.test', password: 'invalid' })
+      });
+      assert.equal(response.status, i === 6 ? 429 : 401);
+    }
+  });
+});

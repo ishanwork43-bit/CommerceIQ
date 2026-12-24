@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import multer from 'multer';
 import sharp from 'sharp';
+import { maxImageBytes } from './models/Product.js';
 
 const uploads = fileURLToPath(new URL('../uploads/products/', import.meta.url));
 const maxBytes = 2 * 1024 * 1024;
@@ -65,7 +66,7 @@ export async function removeImage(product, directory = uploads) {
   }
 }
 
-async function saveImage(id, bytes, directory, store) {
+async function saveLocalImage(id, bytes, directory, store) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const imageName = id + '-' + randomUUID() + '.webp';
   const candidate = { _id: id, imageName };
@@ -87,7 +88,7 @@ async function saveImage(id, bytes, directory, store) {
   }
 }
 
-export function addImageRoutes(router, { store, adminOnly, imageDirectory = uploads }) {
+export function addImageRoutes(router, { store, adminOnly, storeInMongo, imageDirectory = uploads }) {
   const path = '/:id/image';
 
   function checkId(req, res, next) {
@@ -98,14 +99,15 @@ export function addImageRoutes(router, { store, adminOnly, imageDirectory = uplo
   }
 
   router.get(path, checkId, async (req, res) => {
-    const product = await store.findOne(req.params.id);
+    const product = await store.findImage(req.params.id);
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    if (product?.imageData) return res.type('image/webp').send(product.imageData);
     const filename = imagePath(product, imageDirectory);
     if (!filename) return res.status(404).json({ error: 'Image not found.' });
 
     try {
       const bytes = await readFile(filename, { flag: constants.O_RDONLY | constants.O_NOFOLLOW });
-      return res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' })
-        .type('image/webp').send(bytes);
+      return res.type('image/webp').send(bytes);
     } catch (error) {
       if (error.code === 'ENOENT' || error.code === 'ELOOP') {
         return res.status(404).json({ error: 'Image not found.' });
@@ -120,7 +122,12 @@ export function addImageRoutes(router, { store, adminOnly, imageDirectory = uplo
       return res.status(415).json({ error: 'Use a valid JPEG, PNG or WebP up to 6000 px per side and 24 megapixels.' });
     }
 
-    const previous = await saveImage(req.params.id.toLowerCase(), bytes, imageDirectory, store);
+    if (storeInMongo && bytes.length > maxImageBytes) {
+      return res.status(413).json({ error: 'Compressed image exceeds 256 KiB. Choose a smaller image.' });
+    }
+    const previous = storeInMongo
+      ? await store.setImage(req.params.id, null, bytes)
+      : await saveLocalImage(req.params.id.toLowerCase(), bytes, imageDirectory, store);
     if (!previous) return res.status(404).json({ error: 'Product not found.' });
     publishChange(req, 'product:updated', previous._id);
     await removeImage(previous, imageDirectory);

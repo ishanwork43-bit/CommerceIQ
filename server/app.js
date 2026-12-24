@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { recentSales } from './forecast.js';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { calculateForecast, FORECAST_DAYS } from '../phase-1/js/forecast.js';
 import { loadProducts, loadSales, recordSale } from './inventoryRepository.js';
@@ -17,11 +18,15 @@ export function createApp({
   findUser = findAuthUser,
   productStore = defaultProductStore,
   imageDirectory,
+  production = false,
+  render = false,
   jwtSecret = process.env.JWT_SECRET
 } = {}) {
   const app = express();
   app.locals.inventoryEvents = new EventEmitter();
   app.disable('x-powered-by');
+  // Render forwards the client IP through its last proxy. Ignore earlier entries.
+  if (render) app.set('trust proxy', 1);
   const parseJson = express.json({ limit: '20kb' });
 
   app.get('/api/v1/health', (req, res) => {
@@ -48,7 +53,9 @@ export function createApp({
   const forecasts = ['/api/inventory/forecast', '/api/v1/inventory/forecast'];
   app.use(['/api/v1/products', '/api/v1/sales', ...forecasts], requireUser(jwtSecret, findUser), parseJson);
 
-  app.use('/api/v1/products', createProductRoutes({ store: productStore, adminOnly: requireAdmin, imageDirectory, readSales }));
+  app.use('/api/v1/products', createProductRoutes({
+    store: productStore, adminOnly: requireAdmin, imageDirectory, readSales, storeInMongo: production
+  }));
   app.use('/api/v1/sales', createSaleRoutes({ saveSale, adminOnly: requireAdmin }));
 
   app.get(forecasts, async (req, res) => {
@@ -66,11 +73,16 @@ export function createApp({
     const today = new Date();
     const sales = await recentSales(readSales, selected.map(p => p._id), today);
     const items = selected.map(p => ({
-      productId: String(p._id), name: p.name, stock: p.stock, hasImage: Boolean(p.imageName),
+      productId: String(p._id), name: p.name, stock: p.stock, hasImage: Boolean(p.imageName || p.imageStored),
       ...calculateForecast({ ...p, id: String(p._id) }, sales, today)
     }));
     res.json({ source: 'mongodb', forecastDays: FORECAST_DAYS, items });
   });
+
+  if (production) {
+    const client = fileURLToPath(new URL('../client/dist/', import.meta.url));
+    app.use(express.static(client, { redirect: false }));
+  }
 
   app.use((req, res) => res.status(404).json({ error: 'Route not found.' }));
   app.use((error, req, res, next) => {

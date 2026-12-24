@@ -120,11 +120,11 @@ All screenshots use synthetic products and a test account.
 
 ## Tests and verification
 
-| Command | Local v1.2 result |
+| Command | Local v1.3 result |
 | --- | --- |
-| `npm test` | 55 backend and Phase 1 tests passed |
+| `npm test` | 57 backend and Phase 1 tests passed |
 | `npm run test:client` | 10 client tests passed |
-| `npm run test:mongo` | 9 integration tests passed on an isolated local replica set |
+| `npm run test:mongo` | 10 integration tests passed on an isolated local replica set |
 | `npm run build` | Production client built in `client/dist/` |
 
 For an isolated HTTP demo, start the [local replica set](docs/database-setup.md#optional-local-replica-set)
@@ -135,6 +135,22 @@ and its own database. Stop it with Ctrl+C while MongoDB is still running.
 The student confirmed **12 requests, 18/18 assertions passed and zero failures**
 in Postman Desktop. This is a separate result from the automated tests.
 
+## Render Free deployment
+
+1. Create a separate Atlas Free demo cluster. Restrict the database user to
+   `commerceiq_demo` and create the first app admin privately from your computer.
+2. Use [render.yaml](render.yaml) to configure one Free Node 24 web service.
+   Set the private demo `MONGODB_URI`. The Blueprint generates `JWT_SECRET`.
+   Allow the service's outbound IP ranges in Atlas.
+3. Build with `npm ci --include=dev --include=optional && npm run build`.
+   Start with `npm run api:start`. Express serves React, the API and Socket.IO
+   on Render's assigned `PORT`. Check `/api/v1/health` and sign in over HTTPS.
+
+Follow the [deployment guide](docs/deployment.md) for the exact settings and
+safe admin setup. Local checks covered the built client, authenticated API,
+Socket.IO and image retrieval after restarting Node. Render and Atlas have
+not been tested in the cloud.
+
 ## Known limitations
 
 - A seven-day average reacts to recent sales. It cannot predict seasonal
@@ -143,10 +159,12 @@ in Postman Desktop. This is a separate result from the automated tests.
 - Live updates and login limits apply to one API process. Reconnecting reloads
   current inventory. Use **Refresh inventory** after direct database changes.
 - JPEG, PNG and WebP uploads are limited to 2 MB, 6,000 pixels per side and
-  24 megapixels. MongoDB stores the filename. Back up the private
-  `uploads/products/` directory separately.
+  24 megapixels. Development stores WebP files in private `uploads/products/`.
+  Production stores one WebP up to 256 KiB inside each product in MongoDB.
+  Existing local files remain readable where present. There is no automatic migration.
+- Atlas Free has about 0.5 GB for data and indexes. Render Free can sleep
+  after 15 minutes of inactivity and take about a minute to start again.
 
-See the [deployment guide](docs/deployment.md) for hosting requirements.
-Deployment remains pending. The [university checklist](docs/university-compliance.md)
+The [university checklist](docs/university-compliance.md)
 tracks project evidence and open faculty questions. The [learning log](docs/learning-log.md)
 is for the student's own work and reasoning.

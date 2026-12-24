@@ -7,7 +7,14 @@ export function createInventoryServer(options = {}) {
   const { jwtSecret = process.env.JWT_SECRET, findUser = findAuthUser } = options;
   const app = createApp(options);
   const server = createServer(app);
-  const io = new Server(server, { serveClient: false, maxHttpBufferSize: 20 * 1024 });
+  const origin = options.render && process.env.RENDER_EXTERNAL_URL;
+  const io = new Server(server, {
+    serveClient: false,
+    maxHttpBufferSize: 20 * 1024,
+    allowRequest(req, done) {
+      done(null, !origin || !req.headers.origin || req.headers.origin === origin);
+    }
+  });
 
   io.use(async (socket, next) => {
     const claims = verifyAccessToken(socket.handshake.auth?.token, jwtSecret);

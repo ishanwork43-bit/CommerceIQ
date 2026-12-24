@@ -1,58 +1,119 @@
-# Deployment preparation
+# Render Free and Atlas Free setup
 
-No hosting service has been configured. For a free classroom demo, run the
-app locally with the [local replica set](database-setup.md#optional-local-replica-set).
-For a public demo, first check whether the university provides a server with
-persistent disk space and HTTPS. Otherwise, compare the cost of one small
-VM with a managed Node service plus a persistent volume. Check current storage,
-sleep and network limits before choosing a free tier.
+This is a deployment plan. The production server was tested locally. No Render
+service or Atlas deployment was created or verified for v1.3.
 
-## Recommended layout
+One Node process serves the built React app, Express routes and Socket.IO.
+Use the same HTTPS URL for all three. There is no second frontend service,
+public API key, persistent disk or background worker.
 
-Use one public HTTPS address. A reverse proxy such as Caddy or Nginx serves
-the static React files and forwards API and socket traffic to one Node process.
-This matches the relative URLs the client uses in development.
+## 1. Prepare a separate Atlas demo
 
-| Blocker | Practical solution |
+1. Choose **Free (M0)** in a dedicated Atlas project, preferably near the
+   Render region. Use only synthetic products. Do not reuse a personal or
+   production cluster URI. Stop if either provider requires a paid plan.
+2. Under **Database Access**, create a dedicated database user with
+   `readWrite` on **commerceiq_demo** only. This is a database login, separate
+   from the admin who signs in to the app.
+3. In **Network Access**, temporarily allow your computer's public IP for
+   the admin setup below. After creating the Render service, open its
+   **Connect → Outbound** details and allow the listed outbound IP ranges
+   for that region in Atlas. Remove the temporary computer entry afterward.
+   Recheck the ranges after a region change. Avoid `0.0.0.0/0`.
+4. Copy the Atlas Node driver connection string privately. Include the database
+   name before the query string. URL-encode special characters in credentials.
+   Keep SRV and TLS enabled. This example contains placeholders only.
+
+   ```text
+   mongodb+srv://<database-user>:<encoded-password>@<cluster-host>/commerceiq_demo?retryWrites=true&w=majority
+   ```
+
+Render sets `RENDER=true`. In this mode the server selects `commerceiq_demo`
+explicitly. The URI still chooses the cluster, so check both the hostname and
+the database name before using it.
+
+## 2. Create the first admin privately
+
+Use a clean local checkout with no private `.env` file. Install dependencies
+with `npm ci --include=optional`. Verify you are using the demo cluster, then
+run the following in a **Bash** terminal. The subshell discards the variables
+on exit. The hidden prompts keep secrets out of shell history.
+
+```bash
+(
+  unset RENDER
+  export NODE_ENV=development
+  read -rs -p 'Atlas demo URI: ' MONGODB_URI
+  echo
+  read -r -p 'Demo admin email: ' ADMIN_EMAIL
+  read -rs -p 'Unique admin password (12–72 bytes): ' ADMIN_PASSWORD
+  echo
+  export MONGODB_URI ADMIN_EMAIL ADMIN_PASSWORD
+  npm run admin:create
+)
+```
+
+Run this once. Keep the admin password in a password manager. The script
+hashes it with bcrypt and refuses to run in production. Never add admin
+credentials to Render, the React build, screenshots or Git. There is no public
+registration route. Leave the demo empty until you sign in and add sample items.
+
+## 3. Configure one Render web service
+
+When ready to deploy, connect the repository using **New → Blueprint** and
+review [render.yaml](../render.yaml), or use **New → Web Service** with the
+same settings. Select the branch containing v1.3. Creating a service starts
+its first deployment. If Atlas blocks the initial connection, finish the
+outbound IP allowlist step and retry a manual deploy.
+
+| Setting | Value |
 | --- | --- |
-| Vite's development proxy is absent from the build | Serve `client/dist/` as the site root. Forward `/api/*` unchanged to Express. Keep the repository and uploads outside the public root. |
-| Live updates need a continuous connection | Forward `/socket.io/*` to the same API, including HTTP polling and WebSocket upgrades. Allow long connections and use an idle timeout of at least 60 seconds. Sleeping hosts can interrupt updates. |
-| A standalone MongoDB server cannot commit sales | Use a transaction-capable Atlas replica set. Check whether a free cluster meets the demo's limits. |
-| Local files can disappear on redeploy | Mount a private persistent volume at the application's `uploads/products/` path. Give the API user write access. Back up that volume with MongoDB. If the host lacks durable storage, choose another host or adapt the image code for object storage before launch. |
-| The login limiter uses the connection IP | Behind a proxy, users may share one limit. Before public use, configure Express to trust only the actual proxy hops and make the proxy replace untrusted forwarded headers. Verify limits from two clients. |
+| Runtime and plan | Node, Free, one instance |
+| Root directory | Repository root (leave blank) |
+| Build command | `npm ci --include=dev --include=optional && npm run build` |
+| Start command | `npm run api:start` |
+| Health check | `/api/v1/health` |
+| Auto-deploy | Off |
+| `NODE_VERSION` | `>=24.0.0 <25.0.0` (Node 24 LTS) |
+| `NODE_ENV` | `production` |
+| `MONGODB_URI` | Private Atlas demo connection string |
+| `JWT_SECRET` | Blueprint-generated secret. For manual setup use a private random value of at least 32 random bytes. Keep it stable across restarts. |
 
-## Setup on the chosen host
+Render supplies `PORT`, `RENDER` and `RENDER_EXTERNAL_URL`. Leave `API_PORT`
+unset. Express binds to `0.0.0.0` on the assigned port. The build includes
+Vite and Sharp's platform-specific packages. Only `client/dist/` is served
+as public files. A missing build or unsafe JWT secret prevents startup.
 
-1. Create a dedicated Atlas database user with read/write access only to the
-   application database. Allow the API host's outbound IP in Atlas. Keep TLS
-   enabled and avoid unrestricted network access.
-2. Set these values through the host's private environment settings. Keep
-   secrets out of React, build logs and Git.
+## 4. Verify the deployed URL
 
-   | Variable | Use |
-   | --- | --- |
-   | `MONGODB_URI` | Atlas connection string including the application database name |
-   | `JWT_SECRET` | Stable random signing key generated from at least 32 random bytes |
-   | `API_PORT` | Port the proxy targets, default 4000. Map the host's assigned port here if necessary. |
-   | `NODE_ENV` | Set to `production` for the running API |
-   | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Temporary inputs for first admin creation only |
+- Open the generated HTTPS address. Render terminates TLS. Check that the
+  React page and its assets load. Never send credentials over plain HTTP.
+- Confirm `/api/v1/health` returns 200 and `/api/v1/products` without a JWT
+  returns 401. The health route checks HTTP availability only.
+- Sign in privately in two tabs. Check **Live** and the secure WebSocket
+  upgrade on `/socket.io/`. Record a sale and check both dashboards. Keep
+  the generated origin. A custom domain requires an origin review.
+- Upload a synthetic photo. Restart the service, sign in again and confirm
+  the photo still loads. Test replacement and removal. An unauthenticated
+  image request must return 401.
+- Confirm the proxy appends the real client IP as the last forwarded address.
+  Only Render mode trusts one hop. Verify the five-attempt login limit from
+  separate networks. No cross-origin API access is enabled. Socket clients
+  still need an admin JWT even if their request omits the Origin header.
 
-3. Install with `npm ci --include=dev --include=optional` on a supported Node
-   platform. Vite needs development dependencies at build time. Sharp needs
-   the platform-specific optional packages. Run `npm run build`.
-4. If no admin exists, use `npm run admin:create` in a private one-time setup
-   session before enabling production mode. The script refuses to run in
-   production. Remove the temporary admin variables afterward. Keep the
-   public API offline until setup is complete. Skip demo seeding.
-5. Start the backend with `npm run api:start`. Restrict direct access to the
-   Node port. Configure a valid TLS certificate and redirect HTTP to HTTPS.
-   The browser will use secure WebSocket connections over the same origin.
-   Keep one API process because alerts and login limits live in memory.
+## Free-tier limits
 
-## Verify before sharing
-
-Use a separate staging database and synthetic products. Check that
-`/api/v1/health` returns 200 and a request to `/api/v1/products` without a
-token returns 401. Sign in to two windows. Record a sale and confirm that
-both dashboards update. Upload an image, restart the service and verify the
-image still loads after login. Check that the file has no public static URL.
+- [Render Free](https://render.com/docs/free) can spin down after 15 minutes
+  of inactivity. Allow about a minute for a cold start. Its filesystem is
+  ephemeral. Login counters and open sockets reset on restart.
+- [Atlas Free](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/)
+  has about 0.5 GB of storage shared by data and indexes. Check current plan
+  limits and monitor usage. Product count and sales history also consume space.
+- Production stores one WebP per product, capped at 256 KiB after processing.
+  A large photo may still need resizing even if the original fits the 2 MiB
+  input limit. Replacement overwrites the bytes. Removal and archival clear
+  them. Local files stay on the computer where they were uploaded. Use the
+  protected form to upload demo photos to the new database.
+- Keep the demo small. Check free usage limits before sharing the link.
+  If required network access or capacity is unavailable, use the local demo
+  instead of opening Atlas to all IPs or purchasing upgrades.
